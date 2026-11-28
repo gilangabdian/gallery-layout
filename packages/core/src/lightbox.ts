@@ -4,6 +4,7 @@ const LIGHTBOX_CSS_VARS = [
   '--gallery-overlay-bg',
   '--gallery-overlay-color',
   '--gallery-overlay-text-shadow',
+  '--gallery-lightbox-bg',
 ] as const
 
 export function openLightbox(
@@ -63,6 +64,22 @@ export function openLightbox(
   const innerWrapper = document.createElement('figure')
   innerWrapper.className = 'gallery-layout__lightbox-inner'
 
+  const canNavigate = navEnabled && images.length > 1
+
+  const preloadAdjacent = () => {
+    if (!canNavigate) return
+    const neighbors = loopEnabled
+      ? [(currentIndex + 1) % images.length, (currentIndex - 1 + images.length) % images.length]
+      : [currentIndex + 1, currentIndex - 1].filter((i) => i >= 0 && i < images.length)
+
+    for (const idx of new Set(neighbors)) {
+      if (idx !== currentIndex && images[idx]?.src) {
+        const preloader = new Image()
+        preloader.src = images[idx].src
+      }
+    }
+  }
+
   const renderCurrentImage = () => {
     const activeImage = images[currentIndex] ?? image
     imgElement.src = activeImage.src
@@ -84,12 +101,13 @@ export function openLightbox(
     } else {
       innerWrapper.appendChild(imgElement)
     }
+
+    preloadAdjacent()
   }
 
   renderCurrentImage()
   overlay.appendChild(innerWrapper)
 
-  const canNavigate = navEnabled && images.length > 1
   let prevBtn: HTMLButtonElement | null = null
   let nextBtn: HTMLButtonElement | null = null
 

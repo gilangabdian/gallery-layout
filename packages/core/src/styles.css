@@ -71,7 +71,7 @@
   margin-top: 8px;
   font-size: var(--gallery-caption-size);
   line-height: 1.4;
-  color: #555;
+  color: var(--gallery-caption-color, #555);
   text-align: left;
 }
 
@@ -166,7 +166,7 @@
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(0, 0, 0, 0.9);
+  background-color: var(--gallery-lightbox-bg, rgba(0, 0, 0, 0.9));
   display: flex;
   align-items: center;
   justify-content: center;

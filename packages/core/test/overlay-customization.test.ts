@@ -77,6 +77,39 @@ describe('Caption overlay CSS customization (feature tests)', () => {
     )
   })
 
+  it('defines --gallery-caption-color and --gallery-lightbox-bg with fallbacks without shadowing :root', () => {
+    const rootBlockMatch = stylesCss.match(/\.gallery-layout\s*\{[^}]*\}/)
+    expect(rootBlockMatch).not.toBeNull()
+    expect(rootBlockMatch?.[0]).not.toContain('--gallery-caption-color')
+    expect(rootBlockMatch?.[0]).not.toContain('--gallery-lightbox-bg')
+
+    expect(stylesCss).toContain('color: var(--gallery-caption-color, #555);')
+    expect(stylesCss).toContain('background-color: var(--gallery-lightbox-bg, rgba(0, 0, 0, 0.9));')
+
+    document.documentElement.style.setProperty('--gallery-caption-color', '#a3a3a3')
+    document.documentElement.style.setProperty('--gallery-lightbox-bg', 'rgba(10, 10, 10, 0.95)')
+
+    createGallery(container, {
+      images: sampleImages,
+      captions: true,
+      lightbox: true,
+    })
+
+    const computedGallery = getComputedStyle(container)
+    expect(computedGallery.getPropertyValue('--gallery-caption-color').trim()).toBe('#a3a3a3')
+    expect(computedGallery.getPropertyValue('--gallery-lightbox-bg').trim()).toBe(
+      'rgba(10, 10, 10, 0.95)'
+    )
+
+    const img = container.querySelector('img') as HTMLImageElement
+    img.click()
+    const lightbox = document.querySelector('.gallery-layout__lightbox') as HTMLElement
+    expect(lightbox.style.getPropertyValue('--gallery-lightbox-bg')).toBe('rgba(10, 10, 10, 0.95)')
+
+    document.documentElement.style.removeProperty('--gallery-caption-color')
+    document.documentElement.style.removeProperty('--gallery-lightbox-bg')
+  })
+
   it('inherits :root overlay CSS variables in both gallery and lightbox without being shadowed', () => {
     document.documentElement.style.setProperty('--gallery-overlay-bg', 'transparent')
     document.documentElement.style.setProperty('--gallery-overlay-color', '#f8fafc')

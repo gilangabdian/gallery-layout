@@ -121,15 +121,16 @@ Using it in Vue requires a template `ref` and the `onMounted` lifecycle hook
 
 ```vue
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { createGallery } from 'gallery-layout'
 import 'gallery-layout/style.css'
 
 const galleryContainer = ref(null)
+let gallery = null
 
 onMounted(() => {
   if (galleryContainer.value) {
-    createGallery(galleryContainer.value, {
+    gallery = createGallery(galleryContainer.value, {
       layout: 'scroll',
       size: 'large',
       images: [
@@ -138,6 +139,10 @@ onMounted(() => {
       ],
     })
   }
+})
+
+onUnmounted(() => {
+  gallery?.destroy()
 })
 </script>
 
@@ -159,16 +164,18 @@ Using it in Svelte requires the `bind:this` directive and the `onMount` lifecycl
   let galleryContainer;
 
   onMount(() => {
-    if (galleryContainer) {
-      createGallery(galleryContainer, {
-        layout: 'scroll',
-        size: 'large',
-        images: [
-          { src: '/photo1.jpg', alt: 'Photo 1', title:'title one' },
-          { src: '/photo2.jpg', alt: 'Photo 2', title:'title two' },
-        ],
-      });
-    }
+    if (!galleryContainer) return;
+
+    const gallery = createGallery(galleryContainer, {
+      layout: 'scroll',
+      size: 'large',
+      images: [
+        { src: '/photo1.jpg', alt: 'Photo 1', title: 'title one' },
+        { src: '/photo2.jpg', alt: 'Photo 2', title: 'title two' },
+      ],
+    });
+
+    return () => gallery.destroy();
   });
 </script>
 
@@ -260,6 +267,7 @@ Once a gallery is inserted, simply click on it inside the editor. A beautiful fl
   - **Columns**: (For `grid` layout) Force a specific number of columns instead of using the automatic responsive grid
 - **Styling Overrides**: Set custom CSS aspect ratios (e.g. `16/9`), image gaps, and border radius
 - **Hover Pointer**: Force the mouse cursor to a pointer when hovering over images to indicate clickability (useful if lightbox is on)
+- **Reorder Images**: Move individual photos left or right (`‹` / `›`) directly from the selected gallery
 - **Delete Images**: Remove individual images easily
 
 You don't need to build any custom UI to manage the gallery's appearance; it's completely handled by the extension
@@ -320,23 +328,27 @@ If you use the Tiptap extension, you can pass default configurations when regist
 
 ## CSS Customization
 
-You can customize the appearance of overlay captions (any `captionPosition` starting with `overlay-`, such as `overlay-top-left` or `overlay-bottom-center`) using CSS custom properties on `:root`, `.gallery-layout`, or a specific gallery container (works for both the Core Library and Tiptap Extension):
+You can customize caption colors, lightbox backdrop, and overlay captions (any `captionPosition` starting with `overlay-`, such as `overlay-top-left` or `overlay-bottom-center`) using CSS custom properties on `:root`, `.gallery-layout`, or a specific gallery container (works for both the Core Library and Tiptap Extension):
 
 | CSS Variable                    | Default               | Description                                                                   |
 | ------------------------------- | --------------------- | ----------------------------------------------------------------------------- |
+| `--gallery-caption-color`       | `#555`                | Text color of standard (top/bottom) captions                                  |
+| `--gallery-lightbox-bg`         | `rgba(0, 0, 0, 0.9)`  | Backdrop color of the fullscreen lightbox                                     |
 | `--gallery-overlay-bg`          | `rgba(0, 0, 0, 0.6)`  | Background of overlay captions (set to `transparent` to remove the backdrop) |
 | `--gallery-overlay-color`       | `white`               | Text color of overlay captions                                                |
 | `--gallery-overlay-text-shadow` | `none`                | Text shadow for overlay captions (useful when using a transparent background) |
 
 ```css
-/* Remove overlay caption background */
+/* Dark mode caption color & remove overlay caption background */
 .gallery-layout {
+  --gallery-caption-color: #a3a3a3;
   --gallery-overlay-bg: transparent;
   --gallery-overlay-text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }
 
-/* Or use a custom overlay color */
+/* Or use a custom overlay & lightbox backdrop color */
 .gallery-layout {
+  --gallery-lightbox-bg: rgba(15, 23, 42, 0.95);
   --gallery-overlay-bg: rgba(15, 23, 42, 0.75);
   --gallery-overlay-color: #f8fafc;
 }

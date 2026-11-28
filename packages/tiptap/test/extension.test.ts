@@ -383,4 +383,73 @@ describe('Tiptap Gallery Extension', () => {
     expect(document.querySelector('.gallery-layout__lightbox')).toBeNull()
     editorHost.remove()
   })
+
+  it('should reorder images left and right via item action buttons in edit mode', () => {
+    const editorHost = document.createElement('div')
+    document.body.appendChild(editorHost)
+
+    const initialHTML = `
+      <div data-type="gallery-layout" data-images='[{"src":"a.jpg","alt":"A","title":"First"},{"src":"b.jpg","alt":"B","title":"Second"},{"src":"c.jpg","alt":"C","title":"Third"}]'></div>
+    `
+
+    const editor = new Editor({
+      element: editorHost,
+      extensions: [StarterKit, GalleryExtension],
+      content: initialHTML,
+      editable: true,
+    })
+
+    const getOrderedSrcs = () => {
+      const node = editor.getJSON().content?.find((n) => n.type === 'galleryLayout')
+      return (node?.attrs?.images as { src: string }[]).map((img) => img.src)
+    }
+
+    // Boundary disabled states on initial render
+    let prevBtns = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-move-prev')
+    let nextBtns = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-move-next')
+    expect(prevBtns.length).toBe(3)
+    expect(nextBtns.length).toBe(3)
+    expect(prevBtns[0].disabled).toBe(true)
+    expect(prevBtns[1].disabled).toBe(false)
+    expect(nextBtns[2].disabled).toBe(true)
+
+    // Move first image right: [a, b, c] -> [b, a, c]
+    nextBtns[0].click()
+    expect(getOrderedSrcs()).toEqual(['b.jpg', 'a.jpg', 'c.jpg'])
+
+    // Move last image left: [b, a, c] -> [b, c, a]
+    prevBtns = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-move-prev')
+    prevBtns[2].click()
+    expect(getOrderedSrcs()).toEqual(['b.jpg', 'c.jpg', 'a.jpg'])
+
+    editor.destroy()
+    editorHost.remove()
+  })
+
+  it('should not render reorder controls for single-image galleries or in read-only mode', () => {
+    const editorHost = document.createElement('div')
+    document.body.appendChild(editorHost)
+
+    // Single image in edit mode: delete button exists, reorder group does not
+    const singleEditor = new Editor({
+      element: editorHost,
+      extensions: [StarterKit, GalleryExtension],
+      content: `<div data-type="gallery-layout" data-images='[{"src":"only.jpg","alt":"Only"}]'></div>`,
+      editable: true,
+    })
+    expect(editorHost.querySelector('.gallery-item-delete-btn')).not.toBeNull()
+    expect(editorHost.querySelector('.gallery-item-reorder-group')).toBeNull()
+    singleEditor.destroy()
+
+    // Multi image in read-only mode: no action controls at all
+    const readOnlyEditor = new Editor({
+      element: editorHost,
+      extensions: [StarterKit, GalleryExtension],
+      content: `<div data-type="gallery-layout" data-images='[{"src":"a.jpg","alt":"A"},{"src":"b.jpg","alt":"B"}]'></div>`,
+      editable: false,
+    })
+    expect(editorHost.querySelector('.gallery-item-actions')).toBeNull()
+    readOnlyEditor.destroy()
+    editorHost.remove()
+  })
 })

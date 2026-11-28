@@ -249,13 +249,72 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
             pointer-events: none;
           }
 
-          /* Delete Button on Images */
-          .ProseMirror-selectednode .gallery-item-delete-btn { display: flex; }
-          .gallery-item-delete-btn {
+          /* Image Item Action Controls (Reorder + Delete) */
+          .gallery-item-actions {
             display: none;
             position: absolute;
-            top: 8px;
-            right: 8px;
+            top: 6px;
+            right: 6px;
+            align-items: center;
+            gap: 4px;
+            z-index: 10;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+          }
+          .ProseMirror-selectednode .gallery-item-actions {
+            display: flex;
+          }
+          .ProseMirror-selectednode .gallery-layout__item:hover .gallery-item-actions,
+          .ProseMirror-selectednode .gallery-layout__item:focus-within .gallery-item-actions {
+            opacity: 1;
+            pointer-events: auto;
+          }
+          @media (hover: none) {
+            .ProseMirror-selectednode .gallery-item-actions {
+              opacity: 1;
+              pointer-events: auto;
+            }
+          }
+          .gallery-layout[data-caption-position="overlay-top-right"] .gallery-item-actions {
+            left: 6px;
+            right: auto;
+          }
+          .gallery-item-reorder-group {
+            display: flex;
+            align-items: center;
+            background: rgba(20, 20, 20, 0.8);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 9999px;
+            padding: 1px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+          }
+          .gallery-item-move-btn {
+            width: 22px;
+            height: 22px;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.85);
+            border: none;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 14px;
+            line-height: 1;
+            transition: background-color 0.15s, color 0.15s;
+          }
+          .gallery-item-move-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.18);
+            color: white;
+          }
+          .gallery-item-move-btn:disabled {
+            opacity: 0.25;
+            cursor: not-allowed;
+          }
+          .gallery-item-delete-btn {
+            display: flex;
             width: 24px;
             height: 24px;
             background: #ef4444;
@@ -267,11 +326,10 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
             cursor: pointer;
             font-size: 14px;
             line-height: 1;
-            z-index: 10;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            transition: background-color 0.15s, transform 0.15s;
           }
-          .gallery-item-delete-btn:hover { background: #dc2626; transform: scale(1.1); }
-          .gallery-layout[data-caption-position="overlay-top-right"] .gallery-item-delete-btn { left: 8px; right: auto; }
+          .gallery-item-delete-btn:hover { background: #dc2626; transform: scale(1.08); }
 
           .gallery-settings-panel {
             display: none; /* hidden by default */
@@ -1068,10 +1126,59 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
             if (img) {
               ;(item as HTMLElement).style.position = 'relative'
 
+              const actionsEl = document.createElement('div')
+              actionsEl.className = 'gallery-item-actions'
+
+              if (attrs.images.length > 1) {
+                const reorderGroup = document.createElement('div')
+                reorderGroup.className = 'gallery-item-reorder-group'
+
+                const moveImage = (targetIndex: number) => {
+                  if (targetIndex < 0 || targetIndex >= attrs.images.length) return
+                  const newImages = [...attrs.images]
+                  const [moved] = newImages.splice(index, 1)
+                  newImages.splice(targetIndex, 0, moved)
+                  if (typeof getPos === 'function') {
+                    editor.chain().updateAttributes(node.type.name, { images: newImages }).run()
+                  }
+                }
+
+                const prevBtn = document.createElement('button')
+                prevBtn.type = 'button'
+                prevBtn.innerHTML = '&#8249;'
+                prevBtn.className = 'gallery-item-move-btn gallery-item-move-prev'
+                prevBtn.title = 'Move left'
+                prevBtn.setAttribute('aria-label', 'Move image left')
+                prevBtn.disabled = index === 0
+                prevBtn.onclick = (e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  moveImage(index - 1)
+                }
+
+                const nextBtn = document.createElement('button')
+                nextBtn.type = 'button'
+                nextBtn.innerHTML = '&#8250;'
+                nextBtn.className = 'gallery-item-move-btn gallery-item-move-next'
+                nextBtn.title = 'Move right'
+                nextBtn.setAttribute('aria-label', 'Move image right')
+                nextBtn.disabled = index === attrs.images.length - 1
+                nextBtn.onclick = (e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  moveImage(index + 1)
+                }
+
+                reorderGroup.append(prevBtn, nextBtn)
+                actionsEl.appendChild(reorderGroup)
+              }
+
               const delBtn = document.createElement('button')
+              delBtn.type = 'button'
               delBtn.innerHTML = '&times;'
               delBtn.className = 'gallery-item-delete-btn'
               delBtn.title = 'Delete image'
+              delBtn.setAttribute('aria-label', 'Delete image')
               delBtn.onclick = (e) => {
                 e.preventDefault()
                 e.stopPropagation()
@@ -1087,12 +1194,13 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                   }
                 }
               }
-              item.appendChild(delBtn)
+              actionsEl.appendChild(delBtn)
+              item.appendChild(actionsEl)
 
-              // Dynamically position the delete button exactly at the top-right of the image
+              // Dynamically position the action controls exactly at the top of the image
               const ro = new ResizeObserver(() => {
                 if (img) {
-                  delBtn.style.top = `${img.offsetTop + 4}px`
+                  actionsEl.style.top = `${img.offsetTop + 6}px`
                 }
               })
               ro.observe(item)
@@ -1170,9 +1278,14 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
           if (toolbarWrapper && toolbarWrapper.contains(event.target as HTMLElement)) {
             return true
           }
-          // Prevent Tiptap from stealing focus or capturing Backspace/Enter in the editable caption
+          // Prevent Tiptap from stealing focus or capturing Backspace/Enter in the editable caption or item controls
           const target = event.target as HTMLElement
-          if (target && target.closest && target.closest("figcaption[contenteditable='true']")) {
+          if (
+            target &&
+            target.closest &&
+            (target.closest("figcaption[contenteditable='true']") ||
+              target.closest('.gallery-item-actions'))
+          ) {
             return true
           }
           return false

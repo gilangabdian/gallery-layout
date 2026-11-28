@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { openLightbox } from '../src/lightbox'
 import type { GalleryImage, GalleryOptions } from '../src/types'
 
@@ -20,6 +20,11 @@ describe('openLightbox', () => {
     // Clean up DOM before each test
     document.body.innerHTML = ''
     document.body.style.overflow = ''
+  })
+
+  afterEach(() => {
+    // Ensure any unclosed lightboxes remove their document keydown listeners
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   })
 
   it('should render lightbox overlay, image, and close button', () => {
@@ -324,5 +329,62 @@ describe('openLightbox', () => {
 
     close()
     expect(document.activeElement).toBe(triggerBtn)
+  })
+
+  it('should preload adjacent images when navigation is enabled and not preload when disabled', () => {
+    const preloadedSrcs: string[] = []
+    const OriginalImage = globalThis.Image
+    globalThis.Image = class MockImage {
+      private _src = ''
+      set src(val: string) {
+        this._src = val
+        preloadedSrcs.push(val)
+      }
+      get src() {
+        return this._src
+      }
+    } as unknown as typeof Image
+
+    try {
+      const images: GalleryImage[] = [
+        { src: 'photo1.jpg', alt: 'Photo 1' },
+        { src: 'photo2.jpg', alt: 'Photo 2' },
+        { src: 'photo3.jpg', alt: 'Photo 3' },
+        { src: 'photo4.jpg', alt: 'Photo 4' },
+      ]
+
+      // Navigation disabled -> should not preload anything
+      const closePlain = openLightbox(images[0], { ...defaultOptions, images, lightbox: true })
+      expect(preloadedSrcs).toEqual([])
+      closePlain()
+
+      // Navigation enabled at index 0 (loop: true) -> should preload index 1 (next) & index 3 (prev)
+      const closeNav = openLightbox(
+        images[0],
+        { ...defaultOptions, images, lightbox: { navigation: true } },
+        undefined,
+        0
+      )
+      expect(preloadedSrcs).toEqual(['photo2.jpg', 'photo4.jpg'])
+
+      // Navigate right to index 1 -> should preload index 2 & index 0
+      preloadedSrcs.length = 0
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+      expect(preloadedSrcs).toEqual(['photo3.jpg', 'photo1.jpg'])
+      closeNav()
+    } finally {
+      globalThis.Image = OriginalImage
+    }
+  })
+
+  it('should forward --gallery-lightbox-bg from sourceContainer to lightbox', () => {
+    const source = document.createElement('div')
+    source.style.setProperty('--gallery-lightbox-bg', 'rgba(15, 23, 42, 0.95)')
+    document.body.appendChild(source)
+
+    const close = openLightbox(sampleImage, defaultOptions, source)
+    const overlay = document.querySelector('.gallery-layout__lightbox') as HTMLElement
+    expect(overlay.style.getPropertyValue('--gallery-lightbox-bg')).toBe('rgba(15, 23, 42, 0.95)')
+    close()
   })
 })
