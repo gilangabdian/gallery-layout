@@ -71,7 +71,12 @@ jobs:
           if ! git rev-parse "$VERSION" >/dev/null 2>&1; then
             git tag -a "$VERSION" -m "Release $VERSION"
             git push origin "$VERSION"
-            gh release create "$VERSION" --title "$VERSION" --generate-notes
+            node scripts/extract-release-notes.mjs > release-notes.md
+            if [ -s release-notes.md ]; then
+              gh release create "$VERSION" --title "$VERSION" --notes-file release-notes.md --generate-notes
+            else
+              gh release create "$VERSION" --title "$VERSION" --generate-notes
+            fi
           else
             echo "Tag $VERSION already exists, skipping GitHub Release."
           fi
