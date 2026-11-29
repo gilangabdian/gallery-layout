@@ -1,5 +1,15 @@
 # tiptap-extension-gallery-layout
 
+## 1.4.0
+
+### Minor Changes
+
+- f04d63b: Replace step-by-step reorder buttons with universal cross-device drag-and-drop and keyboard handle in Grid and Scroll layouts
+
+### Patch Changes
+
+- gallery-layout@1.4.0
+
 ## 1.3.0
 
 ### Minor Changes
