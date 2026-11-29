@@ -15,7 +15,7 @@ You can report bugs via issues. Please keep the following in mind when reporting
 
 ### Pull Requests
 
-You are welcome to submit Pull Requests. For instance, if you have an idea you would like to see implemented in the project, you can submit a PR. You can also submit a PR to fix typos or address incomplete explanations in this `README.md`. Before submitting a PR, please note the following:
+You are welcome to submit Pull Requests, but notes that this project is intentionally kept lightwight and focused.Before submitting a PR, please note the following:
 
 #### Project Structure
 

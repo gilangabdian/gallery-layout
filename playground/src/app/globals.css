@@ -4,6 +4,8 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --gallery-caption-color: #a3a3a3;
+  --gallery-lightbox-bg: rgba(10, 10, 10, 0.94);
 }
 
 @theme inline {

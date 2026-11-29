@@ -49,7 +49,7 @@ export default function Home() {
   const [aspectRatio, setAspectRatio] = useState<string>('')
 
   const [lightbox, setLightbox] = useState<boolean>(true)
-  const [lightboxNavigation, setLightboxNavigation] = useState<boolean>(false)
+  const [lightboxNavigation, setLightboxNavigation] = useState<boolean>(true)
   const [captions, setCaptions] = useState(true)
   const [pointer, setPointer] = useState<boolean>(true)
   const [snapping, setSnapping] = useState<boolean>(true)
@@ -631,7 +631,9 @@ export default function Home() {
           <header className="border-b border-neutral-800 pb-4">
             <h2 className="text-3xl font-semibold text-white tracking-tight">Tiptap Integration</h2>
             <p className="text-neutral-400 mt-2">
-              Example of usage with Tiptap. Actually, those photos are from{' '}
+              Example of usage with Tiptap. Click{' '}
+              <strong className="text-neutral-200 font-medium">Edit Blog</strong> below to customize
+              layouts, edit captions inline, and drag &amp; drop photos to reorder. Photos from{' '}
               <a
                 href="https://unsplash.com/"
                 className="underline hover:text-white transition-colors"

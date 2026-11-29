@@ -58,7 +58,7 @@ export default function TiptapEditor() {
       <h2>Cats like to Sleep</h2>
       <p>I don't know why cat is like sleeping, i think that is one thing that they do to enjoy their life, so here i take a photos about them while sleep</p>
 
-      <div data-type="gallery-layout" data-layout="grid" data-size="small" data-aspect-ratio="1/1" data-captions="true" data-lightbox="true" data-images='[{"src":"/_next/image?url=%2Fphotos%2Fcat1.jpg&w=1200&q=75","alt":"Cat sleeping on white bed with paw over its face","title":"Hiding from the Morning Light"},{"src":"/_next/image?url=%2Fphotos%2Fcat2.jpg&w=1200&q=75","alt":"Grey kitten sleeping inside a wooden box","title":"Wooden Box Nap"},{"src":"/_next/image?url=%2Fphotos%2Fcat3.jpg&w=1200&q=75","alt":"Fluffy brown and white cat curled up sleeping on a sofa","title":"Cozy Sofa Curl"},{"src":"/_next/image?url=%2Fphotos%2Fcat4.jpg&w=1200&q=75","alt":"Fluffy white kitten sleeping peacefully on grey sheets","title":"Sweet Dreams, Little Cloud"},{"src":"/_next/image?url=%2Fphotos%2Fcat5.jpg&w=1200&q=75","alt":"Close-up of a brown and white tabby cat sleeping on bedding","title":"Peaceful Nap"},{"src":"/_next/image?url=%2Fphotos%2Fcat6.jpg&w=1200&q=75","alt":"Small tabby kitten sleeping with head resting on its paws","title":"Paws as a Pillow"},{"src":"/_next/image?url=%2Fphotos%2Fcat7.jpg&w=1200&q=75","alt":"Ginger cat sleeping belly-up on a dark blanket","title":"Belly-Up Afternoon Snooze"},{"src":"/_next/image?url=%2Fphotos%2Fcat8.jpg&w=1200&q=75","alt":"Tabby cat curled up sleeping on a wooden deck","title":"Quiet Deck Rest"},{"src":"/_next/image?url=%2Fphotos%2Fcat9.jpg&w=1200&q=75","alt":"Cat sleeping on a wooden windowsill with paw dangling","title":"Windowsill Siesta"},{"src":"/_next/image?url=%2Fphotos%2Fcat10.jpg&w=1200&q=75","alt":"Fluffy ginger cat sleeping on its back on the floor","title":"Lazy Floor Stretch"},{"src":"/_next/image?url=%2Fphotos%2Fcat11.jpg&w=1200&q=75","alt":"Ginger cat napping under a grey fringed blanket","title":"Tucked Under the Blanket"},{"src":"/_next/image?url=%2Fphotos%2Fcat12.jpg&w=1200&q=75","alt":"Calico cat sleeping under a white duvet","title":"Burrowed in the Duvet"}]'></div>
+      <div data-type="gallery-layout" data-layout="grid" data-size="small" data-aspect-ratio="1/1" data-captions="true" data-lightbox="true" data-lightbox-navigation="true" data-images='[{"src":"/_next/image?url=%2Fphotos%2Fcat1.jpg&w=1200&q=75","alt":"Cat sleeping on white bed with paw over its face","title":"Hiding from the Morning Light"},{"src":"/_next/image?url=%2Fphotos%2Fcat2.jpg&w=1200&q=75","alt":"Grey kitten sleeping inside a wooden box","title":"Wooden Box Nap"},{"src":"/_next/image?url=%2Fphotos%2Fcat3.jpg&w=1200&q=75","alt":"Fluffy brown and white cat curled up sleeping on a sofa","title":"Cozy Sofa Curl"},{"src":"/_next/image?url=%2Fphotos%2Fcat4.jpg&w=1200&q=75","alt":"Fluffy white kitten sleeping peacefully on grey sheets","title":"Sweet Dreams, Little Cloud"},{"src":"/_next/image?url=%2Fphotos%2Fcat5.jpg&w=1200&q=75","alt":"Close-up of a brown and white tabby cat sleeping on bedding","title":"Peaceful Nap"},{"src":"/_next/image?url=%2Fphotos%2Fcat6.jpg&w=1200&q=75","alt":"Small tabby kitten sleeping with head resting on its paws","title":"Paws as a Pillow"},{"src":"/_next/image?url=%2Fphotos%2Fcat7.jpg&w=1200&q=75","alt":"Ginger cat sleeping belly-up on a dark blanket","title":"Belly-Up Afternoon Snooze"},{"src":"/_next/image?url=%2Fphotos%2Fcat8.jpg&w=1200&q=75","alt":"Tabby cat curled up sleeping on a wooden deck","title":"Quiet Deck Rest"},{"src":"/_next/image?url=%2Fphotos%2Fcat9.jpg&w=1200&q=75","alt":"Cat sleeping on a wooden windowsill with paw dangling","title":"Windowsill Siesta"},{"src":"/_next/image?url=%2Fphotos%2Fcat10.jpg&w=1200&q=75","alt":"Fluffy ginger cat sleeping on its back on the floor","title":"Lazy Floor Stretch"},{"src":"/_next/image?url=%2Fphotos%2Fcat11.jpg&w=1200&q=75","alt":"Ginger cat napping under a grey fringed blanket","title":"Tucked Under the Blanket"},{"src":"/_next/image?url=%2Fphotos%2Fcat12.jpg&w=1200&q=75","alt":"Calico cat sleeping under a white duvet","title":"Burrowed in the Duvet"}]'></div>
 
     `,
     editorProps: {
@@ -114,59 +114,67 @@ export default function TiptapEditor() {
       >
         {/* Toolbar (Only visible when editing) */}
         {isEditing && (
-          <div className="flex flex-wrap items-center gap-1 border-b border-neutral-800 bg-neutral-900/80 backdrop-blur-sm p-2 sticky top-[72px] z-40 rounded-t-xl">
-            <ToolbarButton
-              onClick={() => editor.chain().focus().toggleBold().run()}
-              isActive={editor.isActive('bold')}
-              icon={Bold}
-              label="Bold"
-            />
-            <ToolbarButton
-              onClick={() => editor.chain().focus().toggleItalic().run()}
-              isActive={editor.isActive('italic')}
-              icon={Italic}
-              label="Italic"
-            />
-            <ToolbarButton
-              onClick={() => editor.chain().focus().toggleUnderline().run()}
-              isActive={editor.isActive('underline')}
-              icon={UnderlineIcon}
-              label="Underline"
-            />
+          <>
+            <div className="flex flex-wrap items-center gap-1 border-b border-neutral-800 bg-neutral-900/80 backdrop-blur-sm p-2 sticky top-[72px] z-40 rounded-t-xl">
+              <ToolbarButton
+                onClick={() => editor.chain().focus().toggleBold().run()}
+                isActive={editor.isActive('bold')}
+                icon={Bold}
+                label="Bold"
+              />
+              <ToolbarButton
+                onClick={() => editor.chain().focus().toggleItalic().run()}
+                isActive={editor.isActive('italic')}
+                icon={Italic}
+                label="Italic"
+              />
+              <ToolbarButton
+                onClick={() => editor.chain().focus().toggleUnderline().run()}
+                isActive={editor.isActive('underline')}
+                icon={UnderlineIcon}
+                label="Underline"
+              />
 
-            <div className="w-[1px] h-6 bg-neutral-800 mx-1" />
+              <div className="w-[1px] h-6 bg-neutral-800 mx-1" />
 
-            <ToolbarButton
-              onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-              isActive={editor.isActive('heading', { level: 1 })}
-              icon={Heading1}
-              label="Heading 1"
-            />
-            <ToolbarButton
-              onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-              isActive={editor.isActive('heading', { level: 2 })}
-              icon={Heading2}
-              label="Heading 2"
-            />
+              <ToolbarButton
+                onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+                isActive={editor.isActive('heading', { level: 1 })}
+                icon={Heading1}
+                label="Heading 1"
+              />
+              <ToolbarButton
+                onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+                isActive={editor.isActive('heading', { level: 2 })}
+                icon={Heading2}
+                label="Heading 2"
+              />
 
-            <div className="w-[1px] h-6 bg-neutral-800 mx-1" />
+              <div className="w-[1px] h-6 bg-neutral-800 mx-1" />
 
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-2 px-3 py-1.5 ml-1 bg-white hover:bg-neutral-200 text-black text-sm font-medium rounded transition-colors"
-            >
-              <ImagePlus size={16} />
-              Add Gallery
-            </button>
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleImageUpload}
-              multiple
-              accept="image/*"
-              className="hidden"
-            />
-          </div>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center gap-2 px-3 py-1.5 ml-1 bg-white hover:bg-neutral-200 text-black text-sm font-medium rounded transition-colors"
+              >
+                <ImagePlus size={16} />
+                Add Gallery
+              </button>
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleImageUpload}
+                multiple
+                accept="image/*"
+                className="hidden"
+              />
+            </div>
+            <div className="px-4 py-2 text-xs text-neutral-400 border-b border-neutral-800/60 bg-neutral-950/40">
+              Click the gallery to customize layout, drag photos freely (or use the{' '}
+              <span className="text-neutral-200 font-medium">⋮⋮</span> handle on touch /{' '}
+              <span className="text-neutral-200 font-medium">← →</span> keys) to reorder, and click
+              any caption to edit.
+            </div>
+          </>
         )}
 
         {/* The Editor Area */}
