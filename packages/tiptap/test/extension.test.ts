@@ -384,12 +384,60 @@ describe('Tiptap Gallery Extension', () => {
     editorHost.remove()
   })
 
-  it('should reorder images left and right via item action buttons in edit mode', () => {
+  const createPointerEvent = (
+    type: string,
+    init: {
+      clientX?: number
+      clientY?: number
+      pointerType?: string
+      button?: number
+    } = {}
+  ) => {
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      clientX: init.clientX ?? 0,
+      clientY: init.clientY ?? 0,
+      button: init.button ?? 0,
+    })
+    Object.defineProperty(event, 'pointerType', {
+      value: init.pointerType ?? 'mouse',
+      configurable: true,
+    })
+    return event
+  }
+
+  const mockItemRects = (
+    items: NodeListOf<HTMLElement>,
+    rects: Array<{ left: number; top: number; width: number; height: number }>
+  ) => {
+    items.forEach((item, idx) => {
+      const r = rects[idx]
+      const domRect = {
+        left: r.left,
+        top: r.top,
+        width: r.width,
+        height: r.height,
+        right: r.left + r.width,
+        bottom: r.top + r.height,
+        x: r.left,
+        y: r.top,
+        toJSON: () => {},
+      }
+      vi.spyOn(item, 'getBoundingClientRect').mockReturnValue(domRect)
+      const img = item.querySelector('img')
+      if (img) {
+        vi.spyOn(img, 'getBoundingClientRect').mockReturnValue(domRect)
+      }
+    })
+  }
+
+  it('should freely reorder images across Grid rows and Scroll items via mouse drag-and-drop', () => {
     const editorHost = document.createElement('div')
     document.body.appendChild(editorHost)
 
     const initialHTML = `
-      <div data-type="gallery-layout" data-images='[{"src":"a.jpg","alt":"A","title":"First"},{"src":"b.jpg","alt":"B","title":"Second"},{"src":"c.jpg","alt":"C","title":"Third"}]'></div>
+      <div data-type="gallery-layout" data-layout="grid" data-images='[{"src":"a.jpg","alt":"A","title":"First"},{"src":"b.jpg","alt":"B","title":"Second"},{"src":"c.jpg","alt":"C","title":"Third"},{"src":"d.jpg","alt":"D","title":"Fourth"}]'></div>
     `
 
     const editor = new Editor({
@@ -404,33 +452,238 @@ describe('Tiptap Gallery Extension', () => {
       return (node?.attrs?.images as { src: string }[]).map((img) => img.src)
     }
 
-    // Boundary disabled states on initial render
-    let prevBtns = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-move-prev')
-    let nextBtns = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-move-next')
-    expect(prevBtns.length).toBe(3)
-    expect(nextBtns.length).toBe(3)
-    expect(prevBtns[0].disabled).toBe(true)
-    expect(prevBtns[1].disabled).toBe(false)
-    expect(nextBtns[2].disabled).toBe(true)
+    // Simulate a 2x2 Grid layout:
+    // Row 1: [0: (0,0)] [1: (120,0)]
+    // Row 2: [2: (0,120)] [3: (120,120)]
+    const gridRects = [
+      { left: 0, top: 0, width: 100, height: 100 },
+      { left: 120, top: 0, width: 100, height: 100 },
+      { left: 0, top: 120, width: 100, height: 100 },
+      { left: 120, top: 120, width: 100, height: 100 },
+    ]
 
-    // Move first image right: [a, b, c] -> [b, a, c]
-    nextBtns[0].click()
-    expect(getOrderedSrcs()).toEqual(['b.jpg', 'a.jpg', 'c.jpg'])
+    let items = editorHost.querySelectorAll<HTMLElement>('.gallery-layout__item')
+    expect(items.length).toBe(4)
+    mockItemRects(items, gridRects)
 
-    // Move last image left: [b, a, c] -> [b, c, a]
-    prevBtns = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-move-prev')
-    prevBtns[2].click()
+    // Drag bottom-right photo (index 3: d.jpg) straight to top-left (index 0: a.jpg)
+    items[3].dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 160, clientY: 160, pointerType: 'mouse' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 50, clientY: 50, pointerType: 'mouse' })
+    )
+
+    // Visual drag feedback should be active mid-drag
+    expect(document.querySelector('.gallery-drag-ghost')).not.toBeNull()
+    expect(items[3].classList.contains('gallery-item-dragging')).toBe(true)
+    expect(items[0].classList.contains('gallery-item-drag-over')).toBe(true)
+
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { clientX: 50, clientY: 50, pointerType: 'mouse' })
+    )
+
+    expect(document.querySelector('.gallery-drag-ghost')).toBeNull()
+    expect(getOrderedSrcs()).toEqual(['d.jpg', 'a.jpg', 'b.jpg', 'c.jpg'])
+
+    // Switch to scroll layout and drag index 0 -> index 2
+    editor.chain().setGalleryLayout('scroll').run()
+    items = editorHost.querySelectorAll<HTMLElement>('.gallery-layout__item')
+    const scrollRects = [
+      { left: 0, top: 0, width: 100, height: 100 },
+      { left: 120, top: 0, width: 100, height: 100 },
+      { left: 240, top: 0, width: 100, height: 100 },
+      { left: 360, top: 0, width: 100, height: 100 },
+    ]
+    mockItemRects(items, scrollRects)
+
+    items[0].dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 40, clientY: 40, pointerType: 'mouse' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 280, clientY: 40, pointerType: 'mouse' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { clientX: 280, clientY: 40, pointerType: 'mouse' })
+    )
+
+    expect(getOrderedSrcs()).toEqual(['a.jpg', 'b.jpg', 'd.jpg', 'c.jpg'])
+
+    editor.destroy()
+    editorHost.remove()
+  })
+
+  it('should allow touch drag from drag handle while preserving native touch scroll on image body', () => {
+    const editorHost = document.createElement('div')
+    document.body.appendChild(editorHost)
+
+    const editor = new Editor({
+      element: editorHost,
+      extensions: [StarterKit, GalleryExtension],
+      content: `<div data-type="gallery-layout" data-layout="scroll" data-images='[{"src":"a.jpg","alt":"A"},{"src":"b.jpg","alt":"B"},{"src":"c.jpg","alt":"C"}]'></div>`,
+      editable: true,
+    })
+
+    const getOrderedSrcs = () => {
+      const node = editor.getJSON().content?.find((n) => n.type === 'galleryLayout')
+      return (node?.attrs?.images as { src: string }[]).map((img) => img.src)
+    }
+
+    const rects = [
+      { left: 0, top: 0, width: 100, height: 100 },
+      { left: 120, top: 0, width: 100, height: 100 },
+      { left: 240, top: 0, width: 100, height: 100 },
+    ]
+
+    const items = editorHost.querySelectorAll<HTMLElement>('.gallery-layout__item')
+    mockItemRects(items, rects)
+
+    // 1. Touch swipe on image body should NOT hijack scrolling or reorder
+    items[0].dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 40, clientY: 40, pointerType: 'touch' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 260, clientY: 40, pointerType: 'touch' })
+    )
+    expect(document.querySelector('.gallery-drag-ghost')).toBeNull()
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { clientX: 260, clientY: 40, pointerType: 'touch' })
+    )
+    expect(getOrderedSrcs()).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+
+    // 2. Touch drag from the dedicated drag handle should reorder freely
+    const handles = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-drag-handle')
+    expect(handles.length).toBe(3)
+    handles[0].dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 80, clientY: 20, pointerType: 'touch' })
+    )
+    expect(document.querySelector('.gallery-drag-ghost')).not.toBeNull()
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 260, clientY: 50, pointerType: 'touch' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { clientX: 260, clientY: 50, pointerType: 'touch' })
+    )
+    expect(document.querySelector('.gallery-drag-ghost')).toBeNull()
     expect(getOrderedSrcs()).toEqual(['b.jpg', 'c.jpg', 'a.jpg'])
 
     editor.destroy()
     editorHost.remove()
   })
 
-  it('should not render reorder controls for single-image galleries or in read-only mode', () => {
+  it('should support keyboard arrow reordering on drag handle with focus preservation', () => {
     const editorHost = document.createElement('div')
     document.body.appendChild(editorHost)
 
-    // Single image in edit mode: delete button exists, reorder group does not
+    const editor = new Editor({
+      element: editorHost,
+      extensions: [StarterKit, GalleryExtension],
+      content: `<div data-type="gallery-layout" data-images='[{"src":"a.jpg","alt":"A"},{"src":"b.jpg","alt":"B"},{"src":"c.jpg","alt":"C"}]'></div>`,
+      editable: true,
+    })
+
+    const getOrderedSrcs = () => {
+      const node = editor.getJSON().content?.find((n) => n.type === 'galleryLayout')
+      return (node?.attrs?.images as { src: string }[]).map((img) => img.src)
+    }
+
+    let handles = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-drag-handle')
+    handles[0].focus()
+
+    // Move first item right: [a, b, c] -> [b, a, c] and keep focus on index 1
+    handles[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    expect(getOrderedSrcs()).toEqual(['b.jpg', 'a.jpg', 'c.jpg'])
+    handles = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-drag-handle')
+    expect(document.activeElement).toBe(handles[1])
+
+    // Move back left: [b, a, c] -> [a, b, c] and keep focus on index 0
+    handles[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    expect(getOrderedSrcs()).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+    handles = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-drag-handle')
+    expect(document.activeElement).toBe(handles[0])
+
+    editor.destroy()
+    editorHost.remove()
+  })
+
+  it('should ignore small clicks, caption drags, and clean up on Escape or destroy mid-drag', () => {
+    const editorHost = document.createElement('div')
+    document.body.appendChild(editorHost)
+
+    const editor = new Editor({
+      element: editorHost,
+      extensions: [StarterKit, GalleryExtension],
+      content: `<div data-type="gallery-layout" data-captions="true" data-images='[{"src":"a.jpg","alt":"A","title":"Cap A"},{"src":"b.jpg","alt":"B","title":"Cap B"}]'></div>`,
+      editable: true,
+    })
+
+    const onTransaction = vi.fn()
+    editor.on('transaction', onTransaction)
+
+    const items = editorHost.querySelectorAll<HTMLElement>('.gallery-layout__item')
+    mockItemRects(items, [
+      { left: 0, top: 0, width: 100, height: 100 },
+      { left: 120, top: 0, width: 100, height: 100 },
+    ])
+
+    // 1. Small mouse movement (<= 6px) does not initiate drag or fire transaction
+    items[0].dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 50, clientY: 50, pointerType: 'mouse' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 53, clientY: 52, pointerType: 'mouse' })
+    )
+    expect(document.querySelector('.gallery-drag-ghost')).toBeNull()
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { clientX: 53, clientY: 52, pointerType: 'mouse' })
+    )
+    expect(onTransaction).not.toHaveBeenCalled()
+
+    // 2. Drag starting inside figcaption should be ignored to preserve text selection
+    const caption = items[0].querySelector('figcaption') as HTMLElement
+    expect(caption).not.toBeNull()
+    caption.dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 20, clientY: 90, pointerType: 'mouse' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 160, clientY: 50, pointerType: 'mouse' })
+    )
+    expect(document.querySelector('.gallery-drag-ghost')).toBeNull()
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { clientX: 160, clientY: 50, pointerType: 'mouse' })
+    )
+    expect(onTransaction).not.toHaveBeenCalled()
+
+    // 3. Pressing Escape mid-drag cancels and cleans up ghost + classes
+    const handles = editorHost.querySelectorAll<HTMLButtonElement>('.gallery-item-drag-handle')
+    handles[0].dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 50, clientY: 20, pointerType: 'mouse' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 160, clientY: 50, pointerType: 'mouse' })
+    )
+    expect(document.querySelector('.gallery-drag-ghost')).not.toBeNull()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(document.querySelector('.gallery-drag-ghost')).toBeNull()
+    expect(items[0].classList.contains('gallery-item-dragging')).toBe(false)
+    expect(items[1].classList.contains('gallery-item-drag-over')).toBe(false)
+    expect(onTransaction).not.toHaveBeenCalled()
+
+    // 4. Destroying editor mid-drag cleans up active ghost safely
+    handles[0].dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 50, clientY: 20, pointerType: 'mouse' })
+    )
+    expect(document.querySelector('.gallery-drag-ghost')).not.toBeNull()
+    editor.destroy()
+    expect(document.querySelector('.gallery-drag-ghost')).toBeNull()
+    editorHost.remove()
+  })
+
+  it('should not render drag handle or draggable state for single-image galleries or in read-only mode', () => {
+    const editorHost = document.createElement('div')
+    document.body.appendChild(editorHost)
+
+    // Single image in edit mode: delete button exists, drag handle does not
     const singleEditor = new Editor({
       element: editorHost,
       extensions: [StarterKit, GalleryExtension],
@@ -438,10 +691,11 @@ describe('Tiptap Gallery Extension', () => {
       editable: true,
     })
     expect(editorHost.querySelector('.gallery-item-delete-btn')).not.toBeNull()
-    expect(editorHost.querySelector('.gallery-item-reorder-group')).toBeNull()
+    expect(editorHost.querySelector('.gallery-item-drag-handle')).toBeNull()
+    expect(editorHost.querySelector('.gallery-item-draggable')).toBeNull()
     singleEditor.destroy()
 
-    // Multi image in read-only mode: no action controls at all
+    // Multi image in read-only mode: no action controls or draggable state at all
     const readOnlyEditor = new Editor({
       element: editorHost,
       extensions: [StarterKit, GalleryExtension],
@@ -449,7 +703,78 @@ describe('Tiptap Gallery Extension', () => {
       editable: false,
     })
     expect(editorHost.querySelector('.gallery-item-actions')).toBeNull()
+    expect(editorHost.querySelector('.gallery-item-draggable')).toBeNull()
     readOnlyEditor.destroy()
+    editorHost.remove()
+  })
+
+  it('should prevent ProseMirror native node drag when dragging directly on a selected gallery photo', () => {
+    const editorHost = document.createElement('div')
+    document.body.appendChild(editorHost)
+
+    const editor = new Editor({
+      element: editorHost,
+      extensions: [StarterKit, GalleryExtension],
+      content: `<div data-type="gallery-layout" data-captions="true" data-images='[{"src":"a.jpg","alt":"A","title":"First"},{"src":"b.jpg","alt":"B","title":"Second"}]'></div>`,
+      editable: true,
+    })
+
+    // Simulate ProseMirror selecting the atom NodeView (sets class + draggable = true)
+    const nodeViewContainer = editorHost.querySelector('.tiptap-gallery-nodeview') as HTMLElement
+    expect(nodeViewContainer).not.toBeNull()
+    nodeViewContainer.classList.add('ProseMirror-selectednode')
+    nodeViewContainer.draggable = true
+
+    const items = editorHost.querySelectorAll<HTMLElement>('.gallery-layout__item')
+    mockItemRects(items, [
+      { left: 0, top: 0, width: 100, height: 100 },
+      { left: 120, top: 0, width: 100, height: 100 },
+    ])
+
+    // Pressing mouse on image temporarily disables ancestor draggable & blocks native dragstart/mousedown
+    items[0].dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 40, clientY: 40, pointerType: 'mouse' })
+    )
+    expect(nodeViewContainer.draggable).toBe(false)
+
+    const mouseDownEvent = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+    })
+    items[0].dispatchEvent(mouseDownEvent)
+    expect(mouseDownEvent.defaultPrevented).toBe(true)
+
+    const dragStartEvent = new Event('dragstart', { bubbles: true, cancelable: true })
+    nodeViewContainer.dispatchEvent(dragStartEvent)
+    expect(dragStartEvent.defaultPrevented).toBe(true)
+
+    // Complete drag to second item and ensure draggable is restored
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 160, clientY: 50, pointerType: 'mouse' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { clientX: 160, clientY: 50, pointerType: 'mouse' })
+    )
+    expect(nodeViewContainer.draggable).toBe(true)
+
+    const node = editor.getJSON().content?.find((n) => n.type === 'galleryLayout')
+    expect((node?.attrs?.images as { src: string }[]).map((img) => img.src)).toEqual([
+      'b.jpg',
+      'a.jpg',
+    ])
+
+    // mousedown inside figcaption should NOT be prevented (preserves native caption text editing)
+    const caption = editorHost.querySelector('figcaption') as HTMLElement
+    const captionMouseDown = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+    })
+    caption.dispatchEvent(captionMouseDown)
+    expect(captionMouseDown.defaultPrevented).toBe(false)
+
+    editor.destroy()
     editorHost.remove()
   })
 })
