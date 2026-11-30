@@ -15,7 +15,7 @@ You can report bugs via issues. Please keep the following in mind when reporting
 
 ### Pull Requests
 
-You are welcome to submit Pull Requests, but notes that this project is intentionally kept lightwight and focused.Before submitting a PR, please note the following:
+You are welcome to submit Pull Requests, but notes that this project is intentionally kept lightwight and focused. Before submitting a PR, please note the following:
 
 #### Project Structure
 
@@ -32,7 +32,7 @@ This project uses [Vitest](https://vitest.dev/), [Prettier](https://prettier.io/
 Run all checks at once from the root folder before opening a PR:
 
 ```bash
-pnpm verify
+pnpm verify # build -> lint -> typecheck -> test
 ```
 
 ### Development Setup
