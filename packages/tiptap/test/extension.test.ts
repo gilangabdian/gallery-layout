@@ -777,4 +777,129 @@ describe('Tiptap Gallery Extension', () => {
     editor.destroy()
     editorHost.remove()
   })
+
+  it('should auto-scroll vertically near viewport edges and horizontally in scroll mode while dragging', () => {
+    const editorHost = document.createElement('div')
+    document.body.appendChild(editorHost)
+
+    let rafIdCounter = 1
+    const rafCallbacks = new Map<number, FrameRequestCallback>()
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = rafIdCounter++
+      rafCallbacks.set(id, cb)
+      return id
+    })
+    const cancelRafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      rafCallbacks.delete(id)
+    })
+    const scrollBySpy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    const originalInnerHeight = window.innerHeight
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true })
+
+    const flushOneFrame = () => {
+      const entries = Array.from(rafCallbacks.entries())
+      rafCallbacks.clear()
+      for (const [, cb] of entries) {
+        cb(performance.now())
+      }
+    }
+
+    const editor = new Editor({
+      element: editorHost,
+      extensions: [StarterKit, GalleryExtension],
+      content: `<div data-type="gallery-layout" data-layout="grid" data-images='[{"src":"a.jpg","alt":"A"},{"src":"b.jpg","alt":"B"}]'></div>`,
+      editable: true,
+    })
+
+    const items = editorHost.querySelectorAll<HTMLElement>('.gallery-layout__item')
+    mockItemRects(items, [
+      { left: 0, top: 200, width: 200, height: 200 },
+      { left: 220, top: 200, width: 200, height: 200 },
+    ])
+
+    // 1. Vertical auto-scroll UP when dragging near top edge (clientY = 10 < 80)
+    items[0].dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 100, clientY: 300, pointerType: 'mouse' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 100, clientY: 10, pointerType: 'mouse' })
+    )
+    flushOneFrame()
+    expect(scrollBySpy).toHaveBeenCalled()
+    const [upX, upY] = scrollBySpy.mock.calls[scrollBySpy.mock.calls.length - 1] as [number, number]
+    expect(upX).toBe(0)
+    expect(upY).toBeLessThan(0)
+
+    // 2. Vertical auto-scroll DOWN when dragging near bottom edge (clientY = 790 > 720)
+    scrollBySpy.mockClear()
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 100, clientY: 790, pointerType: 'mouse' })
+    )
+    flushOneFrame()
+    expect(scrollBySpy).toHaveBeenCalled()
+    const [downX, downY] = scrollBySpy.mock.calls[scrollBySpy.mock.calls.length - 1] as [
+      number,
+      number,
+    ]
+    expect(downX).toBe(0)
+    expect(downY).toBeGreaterThan(0)
+
+    // Releasing drag cancels rAF loop cleanly
+    window.dispatchEvent(
+      createPointerEvent('pointerup', { clientX: 100, clientY: 300, pointerType: 'mouse' })
+    )
+    expect(cancelRafSpy).toHaveBeenCalled()
+    expect(rafCallbacks.size).toBe(0)
+
+    // 3. Horizontal auto-scroll in scroll mode near right edge of track
+    editor.chain().setGalleryLayout('scroll').run()
+    const scrollTrack = editorHost.querySelector('.gallery-layout__track') as HTMLElement
+    expect(scrollTrack).not.toBeNull()
+    Object.defineProperty(scrollTrack, 'scrollWidth', { value: 1200, configurable: true })
+    Object.defineProperty(scrollTrack, 'clientWidth', { value: 400, configurable: true })
+    scrollTrack.scrollLeft = 0
+    vi.spyOn(scrollTrack, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 200,
+      right: 400,
+      bottom: 400,
+      width: 400,
+      height: 200,
+      x: 0,
+      y: 200,
+      toJSON: () => {},
+    })
+
+    const scrollItems = editorHost.querySelectorAll<HTMLElement>('.gallery-layout__item')
+    mockItemRects(scrollItems, [
+      { left: 0, top: 200, width: 200, height: 200 },
+      { left: 220, top: 200, width: 200, height: 200 },
+    ])
+
+    scrollItems[0].dispatchEvent(
+      createPointerEvent('pointerdown', { clientX: 100, clientY: 300, pointerType: 'mouse' })
+    )
+    window.dispatchEvent(
+      createPointerEvent('pointermove', { clientX: 390, clientY: 300, pointerType: 'mouse' })
+    )
+    flushOneFrame()
+    expect(scrollTrack.scrollLeft).toBeGreaterThan(0)
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(rafCallbacks.size).toBe(0)
+
+    // 4. Verify Opsi 2 CSS keeps drag handle hidden on desktop hover and shown on touch & focus
+    const injectedStyle = editorHost.querySelector('style')?.innerHTML || ''
+    expect(injectedStyle).toContain('.gallery-item-drag-handle:focus-visible')
+    expect(injectedStyle).toMatch(
+      /@media \(hover: none\)[\s\S]*?\.gallery-item-drag-handle\s*\{[\s\S]*?width:\s*24px/
+    )
+
+    Object.defineProperty(window, 'innerHeight', { value: originalInnerHeight, configurable: true })
+    rafSpy.mockRestore()
+    cancelRafSpy.mockRestore()
+    scrollBySpy.mockRestore()
+    editor.destroy()
+    editorHost.remove()
+  })
 })

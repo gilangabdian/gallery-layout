@@ -282,34 +282,33 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
             opacity: 1;
             pointer-events: auto;
           }
-          @media (hover: none) {
-            .ProseMirror-selectednode .gallery-item-actions {
-              opacity: 1;
-              pointer-events: auto;
-            }
-          }
           .gallery-layout[data-caption-position="overlay-top-right"] .gallery-item-actions {
             left: 6px;
             right: auto;
           }
+          /* Desktop-clean: visually hidden until keyboard-focused, always shown on touch devices */
           .gallery-item-drag-handle {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            overflow: hidden;
+            border: 0;
+            padding: 0;
+            pointer-events: none;
             display: flex;
-            width: 24px;
-            height: 24px;
             background: rgba(20, 20, 20, 0.82);
             backdrop-filter: blur(6px);
             color: rgba(255, 255, 255, 0.9);
-            border: 1px solid rgba(255, 255, 255, 0.16);
             border-radius: 50%;
             align-items: center;
             justify-content: center;
             cursor: grab;
-            padding: 0;
             touch-action: none;
             user-select: none;
             -webkit-user-select: none;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-            transition: background-color 0.15s, color 0.15s, transform 0.15s;
+            transition: background-color 0.15s, color 0.15s, transform 0.15s, opacity 0.15s;
           }
           .gallery-item-drag-handle:hover {
             background: rgba(35, 35, 35, 0.95);
@@ -319,9 +318,32 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
           .gallery-item-drag-handle:active {
             cursor: grabbing;
           }
+          .gallery-item-drag-handle:focus,
           .gallery-item-drag-handle:focus-visible {
+            position: static;
+            width: 24px;
+            height: 24px;
+            opacity: 1;
+            overflow: visible;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            pointer-events: auto;
             outline: 2px solid #3b82f6;
             outline-offset: 2px;
+          }
+          @media (hover: none) {
+            .ProseMirror-selectednode .gallery-item-actions {
+              opacity: 1;
+              pointer-events: auto;
+            }
+            .gallery-item-drag-handle {
+              position: static;
+              width: 24px;
+              height: 24px;
+              opacity: 1;
+              overflow: visible;
+              border: 1px solid rgba(255, 255, 255, 0.16);
+              pointer-events: auto;
+            }
           }
           .ProseMirror-selectednode .gallery-item-draggable,
           .ProseMirror-selectednode .gallery-item-draggable img {
@@ -1296,9 +1318,12 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
 
                   const startX = e.clientX
                   const startY = e.clientY
+                  let lastClientX = startX
+                  let lastClientY = startY
                   let hasStarted = false
                   let currentTargetIndex: number | null = null
                   let ghost: HTMLDivElement | null = null
+                  let autoScrollRaf: number | null = null
                   let offsetX = 0
                   let offsetY = 0
                   const prevUserSelect = document.body.style.userSelect
@@ -1306,6 +1331,47 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                   const prevContainerDraggable = container.draggable
                   isPointerDownOnItem = true
                   container.draggable = false
+
+                  const computeEdgeDelta = (
+                    pos: number,
+                    minBound: number,
+                    maxBound: number,
+                    edgeZone: number,
+                    minSpeed: number,
+                    maxSpeed: number
+                  ): number => {
+                    if (pos < minBound + edgeZone) {
+                      const ratio = Math.min(1, Math.max(0, (minBound + edgeZone - pos) / edgeZone))
+                      return -(minSpeed + ratio * (maxSpeed - minSpeed))
+                    }
+                    if (pos > maxBound - edgeZone) {
+                      const ratio = Math.min(
+                        1,
+                        Math.max(0, (pos - (maxBound - edgeZone)) / edgeZone)
+                      )
+                      return minSpeed + ratio * (maxSpeed - minSpeed)
+                    }
+                    return 0
+                  }
+
+                  const findScrollableParent = (el: HTMLElement | null): HTMLElement | null => {
+                    let current = el?.parentElement || null
+                    while (
+                      current &&
+                      current !== document.body &&
+                      current !== document.documentElement
+                    ) {
+                      const style = window.getComputedStyle(current)
+                      if (
+                        /(auto|scroll)/.test(style.overflowY) &&
+                        current.scrollHeight > current.clientHeight + 1
+                      ) {
+                        return current
+                      }
+                      current = current.parentElement
+                    }
+                    return null
+                  }
 
                   const updateTargetHighlight = (clientX: number, clientY: number) => {
                     const targetIdx = findDropTargetIndex(clientX, clientY)
@@ -1318,10 +1384,78 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                     })
                   }
 
+                  const tickAutoScroll = () => {
+                    autoScrollRaf = null
+                    if (!hasStarted || !isDragActive) return
+
+                    let scrolled = false
+
+                    // 1. Vertical edge auto-scroll (scrollable parent container or window viewport)
+                    const scrollableParent = findScrollableParent(container)
+                    if (scrollableParent) {
+                      const parentRect = scrollableParent.getBoundingClientRect()
+                      const parentDeltaY = computeEdgeDelta(
+                        lastClientY,
+                        parentRect.top,
+                        parentRect.bottom,
+                        80,
+                        4,
+                        18
+                      )
+                      if (parentDeltaY !== 0) {
+                        const prevTop = scrollableParent.scrollTop
+                        scrollableParent.scrollTop += parentDeltaY
+                        if (scrollableParent.scrollTop !== prevTop) {
+                          scrolled = true
+                        }
+                      }
+                    }
+
+                    if (!scrolled) {
+                      const viewportHeight =
+                        window.innerHeight || document.documentElement.clientHeight || 0
+                      if (viewportHeight > 0) {
+                        const deltaY = computeEdgeDelta(lastClientY, 0, viewportHeight, 80, 4, 18)
+                        if (deltaY !== 0) {
+                          window.scrollBy?.(0, deltaY)
+                          scrolled = true
+                        }
+                      }
+                    }
+
+                    // 2. Horizontal edge auto-scroll for Scroll layout track
+                    if (attrs.layout !== 'grid' && track && track.scrollWidth > track.clientWidth) {
+                      const trackRect = track.getBoundingClientRect()
+                      const deltaX = computeEdgeDelta(
+                        lastClientX,
+                        trackRect.left,
+                        trackRect.right,
+                        56,
+                        4,
+                        16
+                      )
+                      if (deltaX !== 0) {
+                        const prevLeft = track.scrollLeft
+                        track.scrollLeft += deltaX
+                        if (track.scrollLeft !== prevLeft) {
+                          scrolled = true
+                        }
+                      }
+                    }
+
+                    if (scrolled) {
+                      updateTargetHighlight(lastClientX, lastClientY)
+                    }
+
+                    autoScrollRaf = window.requestAnimationFrame(tickAutoScroll)
+                  }
+
                   const activateDrag = (clientX: number, clientY: number) => {
                     if (hasStarted) return
                     hasStarted = true
                     isDragActive = true
+                    lastClientX = clientX
+                    lastClientY = clientY
                     document.body.style.userSelect = 'none'
                     document.body.style.cursor = 'grabbing'
                     container.classList.add('gallery-dragging-active')
@@ -1356,9 +1490,16 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                     item.classList.add('gallery-item-dragging')
                     track?.classList.add('gallery-track-dragging')
                     updateTargetHighlight(clientX, clientY)
+                    if (autoScrollRaf === null) {
+                      autoScrollRaf = window.requestAnimationFrame(tickAutoScroll)
+                    }
                   }
 
                   const cleanup = () => {
+                    if (autoScrollRaf !== null) {
+                      window.cancelAnimationFrame(autoScrollRaf)
+                      autoScrollRaf = null
+                    }
                     window.removeEventListener('pointermove', onPointerMove)
                     window.removeEventListener('pointerup', onPointerUp)
                     window.removeEventListener('pointercancel', onPointerCancel)
@@ -1380,6 +1521,9 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                   }
 
                   const onPointerMove = (moveEvent: PointerEvent) => {
+                    lastClientX = moveEvent.clientX
+                    lastClientY = moveEvent.clientY
+
                     if (!hasStarted) {
                       const dist = Math.hypot(
                         moveEvent.clientX - startX,
@@ -1394,17 +1538,6 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                       ghost.style.transform = `translate3d(${moveEvent.clientX - offsetX}px, ${moveEvent.clientY - offsetY}px, 0) scale(1.03)`
                     }
                     updateTargetHighlight(moveEvent.clientX, moveEvent.clientY)
-
-                    // Gently auto-scroll horizontal track near left/right edges
-                    if (attrs.layout !== 'grid' && track && track.scrollWidth > track.clientWidth) {
-                      const trackRect = track.getBoundingClientRect()
-                      const edgeZone = 48
-                      if (moveEvent.clientX < trackRect.left + edgeZone) {
-                        track.scrollLeft -= 12
-                      } else if (moveEvent.clientX > trackRect.right - edgeZone) {
-                        track.scrollLeft += 12
-                      }
-                    }
                   }
 
                   const onPointerUp = (upEvent: PointerEvent) => {
