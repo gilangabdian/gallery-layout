@@ -1,5 +1,15 @@
 # tiptap-extension-gallery-layout
 
+## 1.5.0
+
+### Minor Changes
+
+- 2aae2cb: Drag-and-drop image reordering with smooth vertical/horizontal edge auto-scroll
+
+### Patch Changes
+
+- gallery-layout@1.5.0
+
 ## 1.4.0
 
 ### Minor Changes
