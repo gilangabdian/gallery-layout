@@ -108,7 +108,7 @@ export default function TiptapEditor() {
       <div
         className={`rounded-xl transition-colors duration-300 ${
           isEditing
-            ? 'border border-neutral-800 bg-neutral-900/50 sm:-mx-6'
+            ? 'border border-neutral-800 bg-neutral-900/50 -mx-4 sm:-mx-6'
             : 'border border-transparent bg-transparent'
         }`}
       >
@@ -178,7 +178,7 @@ export default function TiptapEditor() {
         )}
 
         {/* The Editor Area */}
-        <div className={`w-full py-4 ${isEditing ? 'px-6' : 'px-0'}`}>
+        <div className={`w-full py-4 ${isEditing ? 'px-4 sm:px-6' : 'px-0'}`}>
           <EditorContent editor={editor} />
         </div>
       </div>

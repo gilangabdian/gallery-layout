@@ -892,7 +892,7 @@ describe('Tiptap Gallery Extension', () => {
     const injectedStyle = editorHost.querySelector('style')?.innerHTML || ''
     expect(injectedStyle).toContain('.gallery-item-drag-handle:focus-visible')
     expect(injectedStyle).toMatch(
-      /@media \(hover: none\)[\s\S]*?\.gallery-item-drag-handle\s*\{[\s\S]*?width:\s*24px/
+      /@media \(hover: none\), \(pointer: coarse\)[\s\S]*?\.gallery-item-drag-handle\s*\{[\s\S]*?width:\s*24px/
     )
 
     Object.defineProperty(window, 'innerHeight', { value: originalInnerHeight, configurable: true })

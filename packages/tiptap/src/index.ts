@@ -330,7 +330,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
             outline: 2px solid #3b82f6;
             outline-offset: 2px;
           }
-          @media (hover: none) {
+          @media (hover: none), (pointer: coarse) {
             .ProseMirror-selectednode .gallery-item-actions {
               opacity: 1;
               pointer-events: auto;
