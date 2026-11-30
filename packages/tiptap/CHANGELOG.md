@@ -1,5 +1,12 @@
 # tiptap-extension-gallery-layout
 
+## 1.5.1
+
+### Patch Changes
+
+- 4e9bc8d: Include (pointer: coarse) media query so touch drag handle appears reliably on hybrid tablets
+- gallery-layout@1.5.1
+
 ## 1.5.0
 
 ### Minor Changes
