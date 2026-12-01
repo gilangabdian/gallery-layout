@@ -1,5 +1,12 @@
 # tiptap-extension-gallery-layout
 
+## 1.5.3
+
+### Patch Changes
+
+- 74e9632: restrict drag reordering to handle for WYSIWYG lightbox clicks
+- gallery-layout@1.5.3
+
 ## 1.5.2
 
 ### Patch Changes
