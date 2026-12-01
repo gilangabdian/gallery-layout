@@ -1,6 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { openLightbox } from '../src/lightbox'
 import type { GalleryImage, GalleryOptions } from '../src/types'
+
+const stylesCss = readFileSync(resolve(__dirname, '../src/styles.css'), 'utf-8')
 
 describe('openLightbox', () => {
   const sampleImage: GalleryImage = {
@@ -318,17 +322,26 @@ describe('openLightbox', () => {
     expect(img.src).toContain('photo2.jpg')
   })
 
-  it('should restore focus to the previously focused element on close', () => {
+  it('should restore focus without scrolling the viewport on open and close', () => {
     const triggerBtn = document.createElement('button')
     document.body.appendChild(triggerBtn)
     triggerBtn.focus()
     expect(document.activeElement).toBe(triggerBtn)
 
+    const triggerFocusSpy = vi.spyOn(triggerBtn, 'focus')
+    const protoFocusSpy = vi.spyOn(HTMLElement.prototype, 'focus')
+
     const close = openLightbox(sampleImage, defaultOptions)
-    expect(document.activeElement).toBe(document.querySelector('.gallery-layout__lightbox-close'))
+    const closeBtn = document.querySelector('.gallery-layout__lightbox-close') as HTMLButtonElement
+    expect(document.activeElement).toBe(closeBtn)
+    expect(protoFocusSpy).toHaveBeenCalledWith({ preventScroll: true })
 
     close()
     expect(document.activeElement).toBe(triggerBtn)
+    expect(triggerFocusSpy).toHaveBeenCalledWith({ preventScroll: true })
+
+    triggerFocusSpy.mockRestore()
+    protoFocusSpy.mockRestore()
   })
 
   it('should preload adjacent images when navigation is enabled and not preload when disabled', () => {
@@ -386,5 +399,83 @@ describe('openLightbox', () => {
     const overlay = document.querySelector('.gallery-layout__lightbox') as HTMLElement
     expect(overlay.style.getPropertyValue('--gallery-lightbox-bg')).toBe('rgba(15, 23, 42, 0.95)')
     close()
+  })
+
+  it('should render centered inline SVG icons and set data-navigation only when navigation is active', () => {
+    const images: GalleryImage[] = [
+      { src: 'photo1.jpg', alt: 'Photo 1' },
+      { src: 'photo2.jpg', alt: 'Photo 2' },
+    ]
+
+    // 1. Plain lightbox (navigation off) -> no data-navigation, close button has inline SVG
+    const closePlain = openLightbox(images[0], { ...defaultOptions, images, lightbox: true })
+    const plainOverlay = document.querySelector('.gallery-layout__lightbox') as HTMLElement
+    expect(plainOverlay.dataset.navigation).toBeUndefined()
+    const plainCloseSvg = plainOverlay.querySelector('.gallery-layout__lightbox-close svg')
+    expect(plainCloseSvg).not.toBeNull()
+    expect(plainCloseSvg?.getAttribute('aria-hidden')).toBe('true')
+    closePlain()
+
+    // 2. Single-image gallery with navigation enabled -> still no data-navigation
+    const closeSingle = openLightbox(sampleImage, {
+      ...defaultOptions,
+      images: [sampleImage],
+      lightbox: { navigation: true },
+    })
+    const singleOverlay = document.querySelector('.gallery-layout__lightbox') as HTMLElement
+    expect(singleOverlay.dataset.navigation).toBeUndefined()
+    closeSingle()
+
+    // 3. Multi-image navigation enabled -> data-navigation="true" & inline SVGs in prev/next/close
+    const closeNav = openLightbox(
+      images[0],
+      { ...defaultOptions, images, lightbox: { navigation: true } },
+      undefined,
+      0
+    )
+    const navOverlay = document.querySelector('.gallery-layout__lightbox') as HTMLElement
+    expect(navOverlay.dataset.navigation).toBe('true')
+
+    const prevBtn = navOverlay.querySelector('.gallery-layout__lightbox-prev') as HTMLButtonElement
+    const nextBtn = navOverlay.querySelector('.gallery-layout__lightbox-next') as HTMLButtonElement
+    const closeBtn = navOverlay.querySelector(
+      '.gallery-layout__lightbox-close'
+    ) as HTMLButtonElement
+
+    for (const btn of [prevBtn, nextBtn, closeBtn]) {
+      const svg = btn.querySelector('svg')
+      expect(svg).not.toBeNull()
+      expect(svg?.getAttribute('aria-hidden')).toBe('true')
+      expect(svg?.getAttribute('width')).toBe('20')
+      expect(svg?.getAttribute('height')).toBe('20')
+      expect(svg?.querySelector('path')).not.toBeNull()
+      expect(btn.textContent?.trim()).toBe('')
+    }
+
+    closeNav()
+  })
+
+  it('should define unified frosted circular button styles and responsive bottom-center navigation', () => {
+    expect(stylesCss).toContain('height: 100dvh;')
+    expect(stylesCss).toMatch(
+      /\.gallery-layout__lightbox-close,\s*\.gallery-layout__lightbox-nav\s*\{[\s\S]*?background:\s*rgba\(24,\s*24,\s*24,\s*0\.68\);[\s\S]*?border-radius:\s*9999px;/
+    )
+    expect(stylesCss).toMatch(
+      /\.gallery-layout__lightbox-close svg,\s*\.gallery-layout__lightbox-nav svg\s*\{\s*display:\s*block;\s*\}/
+    )
+    // Close button must not toggle a background on programmatic :focus (uses :focus-visible instead)
+    expect(stylesCss).not.toMatch(/\.gallery-layout__lightbox-close:focus\s*\{[^}]*background:/)
+    expect(stylesCss).toMatch(
+      /@media \(max-width: 1023px\)[\s\S]*?\.gallery-layout__lightbox\[data-navigation='true'\]\s*\{[\s\S]*?padding-bottom:\s*84px;/
+    )
+    expect(stylesCss).toMatch(
+      /@media \(max-width: 1023px\)[\s\S]*?\.gallery-layout__lightbox-nav\s*\{[\s\S]*?top:\s*auto;[\s\S]*?bottom:\s*max\(24px,\s*env\(safe-area-inset-bottom\)\);/
+    )
+    expect(stylesCss).toMatch(
+      /@media \(max-width: 1023px\)[\s\S]*?\.gallery-layout__lightbox-prev\s*\{[\s\S]*?left:\s*calc\(50% - 54px\);/
+    )
+    expect(stylesCss).toMatch(
+      /@media \(max-width: 1023px\)[\s\S]*?\.gallery-layout__lightbox-next\s*\{[\s\S]*?right:\s*calc\(50% - 54px\);/
+    )
   })
 })

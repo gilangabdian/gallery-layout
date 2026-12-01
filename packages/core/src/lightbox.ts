@@ -7,6 +7,9 @@ const LIGHTBOX_CSS_VARS = [
   '--gallery-lightbox-bg',
 ] as const
 
+const createIconSvg = (path: string) =>
+  `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`
+
 export function openLightbox(
   image: GalleryImage,
   options: GalleryOptions,
@@ -58,7 +61,7 @@ export function openLightbox(
   closeBtn.type = 'button'
   closeBtn.className = 'gallery-layout__lightbox-close'
   closeBtn.setAttribute('aria-label', 'Close lightbox')
-  closeBtn.innerHTML = '&times;'
+  closeBtn.innerHTML = createIconSvg('M18 6L6 18M6 6l12 12')
 
   // Create inner wrapper (similar to figure in gallery)
   const innerWrapper = document.createElement('figure')
@@ -132,11 +135,13 @@ export function openLightbox(
   }
 
   if (canNavigate) {
+    overlay.dataset.navigation = 'true'
+
     prevBtn = document.createElement('button')
     prevBtn.type = 'button'
     prevBtn.className = 'gallery-layout__lightbox-nav gallery-layout__lightbox-prev'
     prevBtn.setAttribute('aria-label', 'Previous image')
-    prevBtn.innerHTML = '&#8249;'
+    prevBtn.innerHTML = createIconSvg('M15 18l-6-6 6-6')
     prevBtn.addEventListener('click', (e) => {
       e.stopPropagation()
       navigate(-1)
@@ -146,7 +151,7 @@ export function openLightbox(
     nextBtn.type = 'button'
     nextBtn.className = 'gallery-layout__lightbox-nav gallery-layout__lightbox-next'
     nextBtn.setAttribute('aria-label', 'Next image')
-    nextBtn.innerHTML = '&#8250;'
+    nextBtn.innerHTML = createIconSvg('M9 18l6-6-6-6')
     nextBtn.addEventListener('click', (e) => {
       e.stopPropagation()
       navigate(1)
@@ -164,8 +169,8 @@ export function openLightbox(
   const originalOverflow = document.body.style.overflow
   document.body.style.overflow = 'hidden'
 
-  // Focus management
-  closeBtn.focus()
+  // Focus management (preventScroll avoids jolting the viewport on open)
+  closeBtn.focus({ preventScroll: true })
 
   let closed = false
 
@@ -179,7 +184,7 @@ export function openLightbox(
     document.body.style.overflow = originalOverflow
     document.removeEventListener('keydown', onKeyDown)
     if (previouslyFocused && document.contains(previouslyFocused)) {
-      previouslyFocused.focus()
+      previouslyFocused.focus({ preventScroll: true })
     }
   }
 
