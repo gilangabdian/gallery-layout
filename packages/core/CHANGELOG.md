@@ -1,5 +1,11 @@
 # gallery-layout
 
+## 1.5.2
+
+### Patch Changes
+
+- 2bd9b63: Fix Lightbox scroll jump on close, unify centered SVG Lightbox controls with mobile/tablet bottom navigation, deduplicate Tiptap stylesheet injection, and sync API docs
+
 ## 1.5.1
 
 No changes in this release.
