@@ -117,7 +117,7 @@ Once a gallery is inserted, simply click on it inside the editor. A beautiful fl
   - **Columns**: (For `grid` layout) Force a specific number of columns instead of using the automatic responsive grid
 - **Styling Overrides**: Set custom CSS aspect ratios (e.g. `16/9`), image gaps, and border radius
 - **Hover Pointer**: Force the mouse cursor to a pointer when hovering over images to indicate clickability (useful if lightbox is on)
-- **Reorder Images**: Freely drag and drop photos to any position in both `grid` and `scroll` layouts.
+- **Reorder Images**: Freely drag and drop photos to any position in both `grid` and `scroll` layouts using the `⋮⋮` drag handle (or press `←` / `→` when focused on the handle for keyboard accessibility), while keeping image clicks dedicated to Lightbox preview
 - **Delete Images**: Remove individual images easily
 
 You don't need to build any custom UI to manage the gallery's appearance; it's completely handled by the extension

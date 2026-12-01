@@ -192,7 +192,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
       container.classList.add('tiptap-gallery-nodeview')
       container.style.position = 'relative'
       container.addEventListener('dragstart', (e) => {
-        if (editor.isEditable && (isDragActive || isPointerDownOnItem)) {
+        if (editor.isEditable && isDragActive) {
           e.preventDefault()
           e.stopPropagation()
         }
@@ -208,10 +208,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
       let currentGallery: GalleryInstance | null = null
       let cleanupActiveDrag: (() => void) | null = null
       let isDragActive = false
-      let isPointerDownOnItem = false
       let pendingFocusIndex: number | null = null
-      let suppressClickTimer: ReturnType<typeof setTimeout> | null = null
-      let suppressClickHandler: ((e: MouseEvent) => void) | null = null
       const timeouts: Record<string, ReturnType<typeof setTimeout>> = {}
       const resizeObservers: ResizeObserver[] = []
 
@@ -308,29 +305,24 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
             left: 6px;
             right: auto;
           }
-          /* Desktop-clean: visually hidden until keyboard-focused, always shown on touch devices */
           .gallery-item-drag-handle {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            opacity: 0;
-            overflow: hidden;
-            border: 0;
-            padding: 0;
-            pointer-events: none;
             display: flex;
+            width: 24px;
+            height: 24px;
             background: rgba(20, 20, 20, 0.82);
             backdrop-filter: blur(6px);
             color: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.16);
             border-radius: 50%;
             align-items: center;
             justify-content: center;
             cursor: grab;
+            padding: 0;
             touch-action: none;
             user-select: none;
             -webkit-user-select: none;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
-            transition: background-color 0.15s, color 0.15s, transform 0.15s, opacity 0.15s;
+            transition: background-color 0.15s, color 0.15s, transform 0.15s;
           }
           .gallery-item-drag-handle:hover {
             background: rgba(35, 35, 35, 0.95);
@@ -340,15 +332,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
           .gallery-item-drag-handle:active {
             cursor: grabbing;
           }
-          .gallery-item-drag-handle:focus,
           .gallery-item-drag-handle:focus-visible {
-            position: static;
-            width: 24px;
-            height: 24px;
-            opacity: 1;
-            overflow: visible;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            pointer-events: auto;
             outline: 2px solid #3b82f6;
             outline-offset: 2px;
           }
@@ -357,23 +341,8 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
               opacity: 1;
               pointer-events: auto;
             }
-            .gallery-item-drag-handle {
-              position: static;
-              width: 24px;
-              height: 24px;
-              opacity: 1;
-              overflow: visible;
-              border: 1px solid rgba(255, 255, 255, 0.16);
-              pointer-events: auto;
-            }
-          }
-          .ProseMirror-selectednode .gallery-item-draggable,
-          .ProseMirror-selectednode .gallery-item-draggable img {
-            cursor: grab;
           }
           .gallery-dragging-active,
-          .gallery-dragging-active .gallery-item-draggable,
-          .gallery-dragging-active .gallery-item-draggable img,
           .gallery-dragging-active .gallery-item-drag-handle {
             cursor: grabbing;
           }
@@ -1129,28 +1098,6 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
         syncDOM(node.attrs)
       }
 
-      const clearSuppressClick = () => {
-        if (suppressClickHandler) {
-          galleryWrapper.removeEventListener('click', suppressClickHandler, true)
-          suppressClickHandler = null
-        }
-        if (suppressClickTimer) {
-          clearTimeout(suppressClickTimer)
-          suppressClickTimer = null
-        }
-      }
-
-      const suppressNextClick = () => {
-        clearSuppressClick()
-        suppressClickHandler = (clickEvent: MouseEvent) => {
-          clickEvent.preventDefault()
-          clickEvent.stopPropagation()
-          clearSuppressClick()
-        }
-        galleryWrapper.addEventListener('click', suppressClickHandler, true)
-        suppressClickTimer = setTimeout(clearSuppressClick, 50)
-      }
-
       // Helper to render gallery
       const renderGallery = (attrs: Record<string, any>) => {
         // Cancel any active drag, disconnect existing observers, and destroy previous gallery instance before re-rendering
@@ -1240,8 +1187,6 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
               actionsEl.className = 'gallery-item-actions'
 
               if (attrs.images.length > 1) {
-                item.classList.add('gallery-item-draggable')
-
                 const dragHandle = document.createElement('button')
                 dragHandle.type = 'button'
                 dragHandle.className = 'gallery-item-drag-handle'
@@ -1267,18 +1212,10 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                   }
                 })
 
-                const initiateDrag = (e: PointerEvent, fromHandle: boolean) => {
+                const initiateDrag = (e: PointerEvent) => {
                   if (e.pointerType === 'mouse' && e.button !== 0) return
-                  const target = e.target as HTMLElement | null
-                  if (!fromHandle) {
-                    if (e.pointerType !== 'mouse') return
-                    if (target?.closest('figcaption') || target?.closest('.gallery-item-actions')) {
-                      return
-                    }
-                  } else {
-                    e.preventDefault()
-                    e.stopPropagation()
-                  }
+                  e.preventDefault()
+                  e.stopPropagation()
 
                   cleanupActiveDrag?.()
 
@@ -1286,17 +1223,30 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                   const startY = e.clientY
                   let lastClientX = startX
                   let lastClientY = startY
-                  let hasStarted = false
                   let currentTargetIndex: number | null = null
                   let ghost: HTMLDivElement | null = null
                   let autoScrollRaf: number | null = null
-                  let offsetX = 0
-                  let offsetY = 0
                   const prevUserSelect = document.body.style.userSelect
                   const prevBodyCursor = document.body.style.cursor
                   const prevContainerDraggable = container.draggable
-                  isPointerDownOnItem = true
+
+                  isDragActive = true
                   container.draggable = false
+                  document.body.style.userSelect = 'none'
+                  document.body.style.cursor = 'grabbing'
+                  container.classList.add('gallery-dragging-active')
+                  window.getSelection?.()?.removeAllRanges()
+
+                  const imgRect = img.getBoundingClientRect()
+                  const width = imgRect.width || 120
+                  const height = imgRect.height || 90
+                  const hasRect = imgRect.width > 0 && imgRect.height > 0
+                  const offsetX = hasRect
+                    ? Math.min(Math.max(startX - imgRect.left, 0), width)
+                    : width / 2
+                  const offsetY = hasRect
+                    ? Math.min(Math.max(startY - imgRect.top, 0), height)
+                    : height / 2
 
                   const computeEdgeDelta = (
                     pos: number,
@@ -1352,7 +1302,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
 
                   const tickAutoScroll = () => {
                     autoScrollRaf = null
-                    if (!hasStarted || !isDragActive) return
+                    if (!isDragActive) return
 
                     let scrolled = false
 
@@ -1416,51 +1366,6 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                     autoScrollRaf = window.requestAnimationFrame(tickAutoScroll)
                   }
 
-                  const activateDrag = (clientX: number, clientY: number) => {
-                    if (hasStarted) return
-                    hasStarted = true
-                    isDragActive = true
-                    lastClientX = clientX
-                    lastClientY = clientY
-                    document.body.style.userSelect = 'none'
-                    document.body.style.cursor = 'grabbing'
-                    container.classList.add('gallery-dragging-active')
-                    window.getSelection?.()?.removeAllRanges()
-
-                    const imgRect = img.getBoundingClientRect()
-                    const width = imgRect.width || 120
-                    const height = imgRect.height || 90
-                    const hasRect = imgRect.width > 0 && imgRect.height > 0
-                    offsetX = hasRect
-                      ? Math.min(Math.max(startX - imgRect.left, 0), width)
-                      : width / 2
-                    offsetY = hasRect
-                      ? Math.min(Math.max(startY - imgRect.top, 0), height)
-                      : height / 2
-
-                    ghost = document.createElement('div')
-                    ghost.className = 'gallery-drag-ghost'
-                    ghost.style.width = `${width}px`
-                    ghost.style.height = `${height}px`
-                    ghost.style.transform = `translate3d(${clientX - offsetX}px, ${clientY - offsetY}px, 0) scale(1.03)`
-
-                    const ghostImg = img.cloneNode(false) as HTMLImageElement
-                    ghostImg.style.width = '100%'
-                    ghostImg.style.height = '100%'
-                    ghostImg.style.objectFit = 'cover'
-                    ghostImg.style.display = 'block'
-                    ghostImg.draggable = false
-                    ghost.appendChild(ghostImg)
-                    document.body.appendChild(ghost)
-
-                    item.classList.add('gallery-item-dragging')
-                    track?.classList.add('gallery-track-dragging')
-                    updateTargetHighlight(clientX, clientY)
-                    if (autoScrollRaf === null) {
-                      autoScrollRaf = window.requestAnimationFrame(tickAutoScroll)
-                    }
-                  }
-
                   const cleanup = () => {
                     if (autoScrollRaf !== null) {
                       window.cancelAnimationFrame(autoScrollRaf)
@@ -1480,7 +1385,6 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                     document.body.style.userSelect = prevUserSelect
                     document.body.style.cursor = prevBodyCursor
                     isDragActive = false
-                    isPointerDownOnItem = false
                     if (cleanupActiveDrag === cleanup) {
                       cleanupActiveDrag = null
                     }
@@ -1489,16 +1393,6 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                   const onPointerMove = (moveEvent: PointerEvent) => {
                     lastClientX = moveEvent.clientX
                     lastClientY = moveEvent.clientY
-
-                    if (!hasStarted) {
-                      const dist = Math.hypot(
-                        moveEvent.clientX - startX,
-                        moveEvent.clientY - startY
-                      )
-                      if (dist <= 6) return
-                      activateDrag(moveEvent.clientX, moveEvent.clientY)
-                    }
-
                     moveEvent.preventDefault()
                     if (ghost) {
                       ghost.style.transform = `translate3d(${moveEvent.clientX - offsetX}px, ${moveEvent.clientY - offsetY}px, 0) scale(1.03)`
@@ -1507,17 +1401,11 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                   }
 
                   const onPointerUp = (upEvent: PointerEvent) => {
-                    const didDrag = hasStarted
-                    const targetIdx = didDrag
-                      ? (findDropTargetIndex(upEvent.clientX, upEvent.clientY) ??
-                        currentTargetIndex)
-                      : null
+                    const targetIdx =
+                      findDropTargetIndex(upEvent.clientX, upEvent.clientY) ?? currentTargetIndex
                     cleanup()
-                    if (didDrag) {
-                      suppressNextClick()
-                      if (targetIdx !== null && targetIdx !== index) {
-                        reorderImages(index, targetIdx)
-                      }
+                    if (targetIdx !== null && targetIdx !== index) {
+                      reorderImages(index, targetIdx)
                     }
                   }
 
@@ -1533,38 +1421,34 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                     }
                   }
 
+                  ghost = document.createElement('div')
+                  ghost.className = 'gallery-drag-ghost'
+                  ghost.style.width = `${width}px`
+                  ghost.style.height = `${height}px`
+                  ghost.style.transform = `translate3d(${startX - offsetX}px, ${startY - offsetY}px, 0) scale(1.03)`
+
+                  const ghostImg = img.cloneNode(false) as HTMLImageElement
+                  ghostImg.style.width = '100%'
+                  ghostImg.style.height = '100%'
+                  ghostImg.style.objectFit = 'cover'
+                  ghostImg.style.display = 'block'
+                  ghostImg.draggable = false
+                  ghost.appendChild(ghostImg)
+                  document.body.appendChild(ghost)
+
+                  item.classList.add('gallery-item-dragging')
+                  track?.classList.add('gallery-track-dragging')
+                  updateTargetHighlight(startX, startY)
+
                   cleanupActiveDrag = cleanup
                   window.addEventListener('pointermove', onPointerMove, { passive: false })
                   window.addEventListener('pointerup', onPointerUp)
                   window.addEventListener('pointercancel', onPointerCancel)
                   window.addEventListener('keydown', onKeyDown, true)
-
-                  if (fromHandle) {
-                    activateDrag(startX, startY)
-                  }
+                  autoScrollRaf = window.requestAnimationFrame(tickAutoScroll)
                 }
 
-                dragHandle.addEventListener('pointerdown', (e) => initiateDrag(e, true))
-                item.addEventListener('pointerdown', (e) => initiateDrag(e, false))
-                // Prevent ProseMirror / browser native HTML5 drag on selected gallery items
-                // (which otherwise fires pointercancel before our Pointer Events drag starts)
-                item.addEventListener('mousedown', (e) => {
-                  if (e.button !== 0) return
-                  const target = e.target as HTMLElement | null
-                  if (target?.closest('figcaption') || target?.closest('.gallery-item-actions')) {
-                    return
-                  }
-                  if (container.classList.contains('ProseMirror-selectednode')) {
-                    e.preventDefault()
-                  }
-                })
-                item.addEventListener('dragstart', (e) => {
-                  const target = e.target as HTMLElement | null
-                  if (target?.closest('figcaption')) return
-                  e.preventDefault()
-                  e.stopPropagation()
-                })
-
+                dragHandle.addEventListener('pointerdown', initiateDrag)
                 actionsEl.appendChild(dragHandle)
               }
 
@@ -1674,7 +1558,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
         dom: container,
         // CRITICAL FIX: Prevent Tiptap from stealing focus when interacting with our Settings Panel
         stopEvent: (event) => {
-          if (isDragActive || (event.type === 'dragstart' && isPointerDownOnItem)) {
+          if (isDragActive) {
             return true
           }
           if (toolbarWrapper && toolbarWrapper.contains(event.target as HTMLElement)) {
@@ -1687,18 +1571,6 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
             target.closest &&
             (target.closest("figcaption[contenteditable='true']") ||
               target.closest('.gallery-item-actions'))
-          ) {
-            return true
-          }
-          // Prevent ProseMirror from starting native NodeSelection drag when dragging photos on desktop
-          if (
-            editor.isEditable &&
-            target &&
-            target.closest &&
-            target.closest('.gallery-item-draggable') &&
-            (event.type === 'dragstart' ||
-              (event.type === 'mousedown' &&
-                container.classList.contains('ProseMirror-selectednode')))
           ) {
             return true
           }
@@ -1720,7 +1592,6 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
         },
         destroy: () => {
           cleanupActiveDrag?.()
-          clearSuppressClick()
           currentGallery?.destroy()
           currentGallery = null
           if (closePanelOutside) {
