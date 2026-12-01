@@ -375,8 +375,15 @@ describe('Tiptap Gallery Extension', () => {
     const imgs = editorHost.querySelectorAll('.gallery-layout__item img')
     ;(imgs[0] as HTMLImageElement).click()
 
-    expect(document.querySelector('.gallery-layout__lightbox-prev')).not.toBeNull()
-    expect(document.querySelector('.gallery-layout__lightbox-next')).not.toBeNull()
+    const overlay = document.querySelector('.gallery-layout__lightbox') as HTMLElement
+    const prevBtn = document.querySelector('.gallery-layout__lightbox-prev')
+    const nextBtn = document.querySelector('.gallery-layout__lightbox-next')
+    const closeBtn = document.querySelector('.gallery-layout__lightbox-close')
+
+    expect(overlay?.dataset.navigation).toBe('true')
+    expect(prevBtn?.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(nextBtn?.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(closeBtn?.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
 
     // Destroying editor should also close any open lightbox via gallery.destroy()
     editor.destroy()
@@ -889,7 +896,7 @@ describe('Tiptap Gallery Extension', () => {
     expect(rafCallbacks.size).toBe(0)
 
     // 4. Verify Opsi 2 CSS keeps drag handle hidden on desktop hover and shown on touch & focus
-    const injectedStyle = editorHost.querySelector('style')?.innerHTML || ''
+    const injectedStyle = document.getElementById('tiptap-gallery-layout-styles')?.innerHTML || ''
     expect(injectedStyle).toContain('.gallery-item-drag-handle:focus-visible')
     expect(injectedStyle).toMatch(
       /@media \(hover: none\), \(pointer: coarse\)[\s\S]*?\.gallery-item-drag-handle\s*\{[\s\S]*?width:\s*24px/
@@ -899,6 +906,27 @@ describe('Tiptap Gallery Extension', () => {
     rafSpy.mockRestore()
     cancelRafSpy.mockRestore()
     scrollBySpy.mockRestore()
+    editor.destroy()
+    editorHost.remove()
+  })
+
+  it('should inject toolbar styles only once in document.head across multiple galleries', () => {
+    const editorHost = document.createElement('div')
+    document.body.appendChild(editorHost)
+
+    const editor = new Editor({
+      element: editorHost,
+      extensions: [StarterKit, GalleryExtension],
+      content: `
+        <div data-type="gallery-layout" data-images='[{"src":"a.jpg","alt":"A"}]'></div>
+        <div data-type="gallery-layout" data-images='[{"src":"b.jpg","alt":"B"}]'></div>
+      `,
+      editable: true,
+    })
+
+    expect(document.querySelectorAll('#tiptap-gallery-layout-styles').length).toBe(1)
+    expect(editorHost.querySelectorAll('style').length).toBe(0)
+
     editor.destroy()
     editorHost.remove()
   })

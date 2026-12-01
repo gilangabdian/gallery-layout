@@ -32,6 +32,16 @@ declare module '@tiptap/core' {
   }
 }
 
+const TIPTAP_GALLERY_STYLE_ID = 'tiptap-gallery-layout-styles'
+
+const SIZE_PRESETS = [
+  { label: 'XS', value: 'extra-small', placeholder: 'e.g. 140px' },
+  { label: 'S', value: 'small', placeholder: 'e.g. 220px' },
+  { label: 'M', value: 'medium', placeholder: 'e.g. 360px' },
+  { label: 'L', value: 'large', placeholder: 'e.g. 520px' },
+  { label: 'XL', value: 'extra-large', placeholder: 'e.g. 720px' },
+] as const
+
 export const GalleryExtension = Node.create<GalleryExtensionOptions>({
   name: 'galleryLayout',
   group: 'block',
@@ -205,10 +215,22 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
       const timeouts: Record<string, ReturnType<typeof setTimeout>> = {}
       const resizeObservers: ResizeObserver[] = []
 
+      const updateGalleryAttrs = (patch: Record<string, any>, selectNode = false) => {
+        const pos = typeof getPos === 'function' ? getPos() : undefined
+        if (typeof pos !== 'number') return
+        if (selectNode) {
+          editor.chain().setNodeSelection(pos).updateAttributes(node.type.name, patch).run()
+        } else {
+          editor.chain().updateAttributes(node.type.name, patch).run()
+        }
+      }
+
       {
-        // Inject styles for the toolbar and settings panel
-        const style = document.createElement('style')
-        style.innerHTML = `
+        // Inject toolbar and settings styles once per document (DRY across multiple galleries)
+        if (!document.getElementById(TIPTAP_GALLERY_STYLE_ID)) {
+          const style = document.createElement('style')
+          style.id = TIPTAP_GALLERY_STYLE_ID
+          style.innerHTML = `
           .tiptap-gallery-nodeview .gallery-toolbar-wrapper {
             position: relative;
             margin-bottom: 12px;
@@ -584,7 +606,8 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
             background: #e5e5e5;
           }
         `
-        container.appendChild(style)
+          document.head.appendChild(style)
+        }
 
         toolbarWrapper = document.createElement('div')
         toolbarWrapper.className = 'gallery-toolbar-wrapper'
@@ -606,42 +629,38 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
         mainToolbar.className = 'gallery-toolbar-main'
         toolbarWrapper.appendChild(mainToolbar)
 
-        // Create main buttons
-        const btnScroll = document.createElement('button')
-        btnScroll.className = 'gallery-toolbar-btn'
-        btnScroll.textContent = 'Scroll'
-        const btnGrid = document.createElement('button')
-        btnGrid.className = 'gallery-toolbar-btn'
-        btnGrid.textContent = 'Grid'
-        const div1 = document.createElement('div')
-        div1.className = 'gallery-toolbar-divider'
-        const btnXS = document.createElement('button')
-        btnXS.className = 'gallery-toolbar-btn'
-        btnXS.textContent = 'XS'
-        const btnS = document.createElement('button')
-        btnS.className = 'gallery-toolbar-btn'
-        btnS.textContent = 'S'
-        const btnM = document.createElement('button')
-        btnM.className = 'gallery-toolbar-btn'
-        btnM.textContent = 'M'
-        const btnL = document.createElement('button')
-        btnL.className = 'gallery-toolbar-btn'
-        btnL.textContent = 'L'
-        const btnXL = document.createElement('button')
-        btnXL.className = 'gallery-toolbar-btn'
-        btnXL.textContent = 'XL'
-        const div2 = document.createElement('div')
-        div2.className = 'gallery-toolbar-divider'
-        const btnSettings = document.createElement('button')
-        btnSettings.className = 'gallery-toolbar-btn'
-        btnSettings.textContent = '⚙️'
+        const createToolbarBtn = (label: string) => {
+          const btn = document.createElement('button')
+          btn.className = 'gallery-toolbar-btn'
+          btn.textContent = label
+          return btn
+        }
+        const createDivider = () => {
+          const div = document.createElement('div')
+          div.className = 'gallery-toolbar-divider'
+          return div
+        }
 
-        const btnAddImage = document.createElement('button')
-        btnAddImage.className = 'gallery-toolbar-btn'
+        const btnScroll = createToolbarBtn('Scroll')
+        const btnGrid = createToolbarBtn('Grid')
+        const sizePresetControls = SIZE_PRESETS.map((preset) => ({
+          ...preset,
+          btn: createToolbarBtn(preset.label),
+        }))
+        const btnSettings = createToolbarBtn('⚙️')
+
+        const btnAddImage = createToolbarBtn('')
         btnAddImage.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-right:4px;"><path d="M5 12h14"/><path d="M12 5v14"/></svg> Image`
 
-        const sizeGroup = [div1, btnXS, btnS, btnM, btnL, btnXL, div2, btnAddImage]
-        mainToolbar.append(btnScroll, btnGrid, ...sizeGroup, btnSettings)
+        mainToolbar.append(
+          btnScroll,
+          btnGrid,
+          createDivider(),
+          ...sizePresetControls.map((c) => c.btn),
+          createDivider(),
+          btnAddImage,
+          btnSettings
+        )
 
         // Settings Panel
         const settingsPanel = document.createElement('div')
@@ -714,8 +733,6 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
               imageUrls = await this.options.onUpload(files)
             } catch (err) {
               console.error('[Gallery Layout] onUpload failed:', err)
-              btnAddImage.style.opacity = '1'
-              btnAddImage.style.pointerEvents = 'auto'
               return
             } finally {
               btnAddImage.style.opacity = '1'
@@ -813,7 +830,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
             }
 
             const newImages = [...node.attrs.images, ...newImagesToAdd]
-            editor.chain().updateAttributes(this.name, { images: newImages }).run()
+            updateGalleryAttrs({ images: newImages }, true)
             altModal.style.display = 'none'
           })
 
@@ -840,31 +857,28 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
           return row
         }
 
-        // Settings Controls (Inputs)
-        const inpGap = document.createElement('input')
-        inpGap.className = 'settings-input'
-        inpGap.placeholder = 'e.g. 16px'
-        const inpRadius = document.createElement('input')
-        inpRadius.className = 'settings-input'
-        inpRadius.placeholder = 'e.g. 8px'
-        const inpRatio = document.createElement('input')
-        inpRatio.className = 'settings-input'
-        inpRatio.placeholder = 'e.g. 1/1'
-        const inpCustomWidth = document.createElement('input')
-        inpCustomWidth.className = 'settings-input'
-        inpCustomWidth.placeholder = 'e.g. 360px'
-        const inpColumns = document.createElement('input')
-        inpColumns.className = 'settings-input'
-        inpColumns.placeholder = 'e.g. 3 (number only)'
-        inpColumns.type = 'number'
-        const inpCaptionSize = document.createElement('input')
-        inpCaptionSize.className = 'settings-input'
-        inpCaptionSize.placeholder = 'e.g. 12px'
+        const createSettingsInput = (placeholder: string, type?: string) => {
+          const input = document.createElement('input')
+          input.className = 'settings-input'
+          input.placeholder = placeholder
+          if (type) input.type = type
+          return input
+        }
+        const createSettingsCheckbox = () => {
+          const checkbox = document.createElement('input')
+          checkbox.type = 'checkbox'
+          checkbox.className = 'settings-checkbox'
+          return checkbox
+        }
 
-        // Captions Setup
-        const chkCaptions = document.createElement('input')
-        chkCaptions.type = 'checkbox'
-        chkCaptions.className = 'settings-checkbox'
+        // Settings Controls (Inputs & Checkboxes)
+        const inpGap = createSettingsInput('e.g. 16px')
+        const inpRadius = createSettingsInput('e.g. 8px')
+        const inpRatio = createSettingsInput('e.g. 1/1')
+        const inpCustomWidth = createSettingsInput('e.g. 360px')
+        const inpColumns = createSettingsInput('e.g. 3 (number only)', 'number')
+        const inpCaptionSize = createSettingsInput('e.g. 12px')
+        const chkCaptions = createSettingsCheckbox()
 
         // Helper for Custom Dropdown
         const createCustomDropdown = (
@@ -947,19 +961,11 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
           updateAttr('align', val || undefined)
         })
 
-        // Pointer Setup
-        const chkPointer = document.createElement('input')
-        chkPointer.type = 'checkbox'
-        chkPointer.className = 'settings-checkbox'
-        const chkLightbox = document.createElement('input')
-        chkLightbox.type = 'checkbox'
-        chkLightbox.className = 'settings-checkbox'
-        const chkLightboxNav = document.createElement('input')
-        chkLightboxNav.type = 'checkbox'
-        chkLightboxNav.className = 'settings-checkbox'
-        const chkSnap = document.createElement('input')
-        chkSnap.type = 'checkbox'
-        chkSnap.className = 'settings-checkbox'
+        // Pointer, Lightbox & Snap Checkboxes
+        const chkPointer = createSettingsCheckbox()
+        const chkLightbox = createSettingsCheckbox()
+        const chkLightboxNav = createSettingsCheckbox()
+        const chkSnap = createSettingsCheckbox()
 
         const captionPositions = [
           { label: 'Default (Bottom Center)', value: '' },
@@ -1008,12 +1014,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
 
         // Event Listeners for State Updates
         const updateAttr = (key: string, value: any) => {
-          if (typeof getPos === 'function') {
-            editor
-              .chain()
-              .updateAttributes(this.name, { [key]: value })
-              .run()
-          }
+          updateGalleryAttrs({ [key]: value })
         }
 
         btnScroll.addEventListener('click', (e) => {
@@ -1024,30 +1025,12 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
           e.preventDefault()
           updateAttr('layout', 'grid')
         })
-        btnXS.addEventListener('click', (e) => {
-          e.preventDefault()
-          if (btnXS.classList.contains('is-disabled')) return
-          updateAttr('size', 'extra-small')
-        })
-        btnS.addEventListener('click', (e) => {
-          e.preventDefault()
-          if (btnS.classList.contains('is-disabled')) return
-          updateAttr('size', 'small')
-        })
-        btnM.addEventListener('click', (e) => {
-          e.preventDefault()
-          if (btnM.classList.contains('is-disabled')) return
-          updateAttr('size', 'medium')
-        })
-        btnL.addEventListener('click', (e) => {
-          e.preventDefault()
-          if (btnL.classList.contains('is-disabled')) return
-          updateAttr('size', 'large')
-        })
-        btnXL.addEventListener('click', (e) => {
-          e.preventDefault()
-          if (btnXL.classList.contains('is-disabled')) return
-          updateAttr('size', 'extra-large')
+        sizePresetControls.forEach(({ btn, value }) => {
+          btn.addEventListener('click', (e) => {
+            e.preventDefault()
+            if (btn.classList.contains('is-disabled')) return
+            updateAttr('size', value)
+          })
         })
 
         const debounceUpdate = (key: string, val: any) => {
@@ -1092,7 +1075,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
 
           // Disabled state for Size buttons if Custom Columns is active
           const hasCustomColumns = isGrid && attrs.columns !== undefined && attrs.columns !== ''
-          const sizeButtons = [btnXS, btnS, btnM, btnL, btnXL, inpCustomWidth]
+          const sizeButtons = [...sizePresetControls.map((c) => c.btn), inpCustomWidth]
           sizeButtons.forEach((btn) => {
             if (hasCustomColumns) {
               btn.classList.add('is-disabled')
@@ -1107,33 +1090,23 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
           })
           inpCustomWidth.readOnly = hasCustomColumns
 
-          btnXS.classList.toggle('active', currentSize === 'extra-small')
-          btnS.classList.toggle('active', currentSize === 'small')
-          btnM.classList.toggle('active', currentSize === 'medium')
-          btnL.classList.toggle('active', currentSize === 'large')
-          btnXL.classList.toggle('active', currentSize === 'extra-large')
+          sizePresetControls.forEach(({ btn, value }) => {
+            btn.classList.toggle('active', currentSize === value)
+          })
 
           // Dynamic UI toggling based on Layout
-          const isCustomSize = !['extra-small', 'small', 'medium', 'large', 'extra-large'].includes(
-            currentSize
-          )
+          const matchedPreset = SIZE_PRESETS.find((p) => p.value === currentSize)
+          const isCustomSize = !matchedPreset
           rowAlign.style.display = isGrid && isCustomSize ? 'flex' : 'none'
           rowColumns.style.display = isGrid ? 'flex' : 'none'
           rowSnap.style.display = !isGrid ? 'flex' : 'none'
 
           // Placeholder logic for Custom Width
-          const presets: Record<string, string> = {
-            'extra-small': 'e.g. 140px',
-            small: 'e.g. 220px',
-            medium: 'e.g. 360px',
-            large: 'e.g. 520px',
-            'extra-large': 'e.g. 720px',
-          }
-          inpCustomWidth.placeholder = presets[currentSize] || 'e.g. 360px'
+          inpCustomWidth.placeholder = matchedPreset?.placeholder || 'e.g. 360px'
 
           // Only update input values if they are NOT currently focused.
           if (document.activeElement !== inpCustomWidth) {
-            inpCustomWidth.value = presets[currentSize] ? '' : currentSize
+            inpCustomWidth.value = matchedPreset ? '' : currentSize
           }
           if (document.activeElement !== inpGap) inpGap.value = attrs.gap || ''
           if (document.activeElement !== inpRadius) inpRadius.value = attrs.radius || ''
@@ -1229,14 +1202,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
             const newImages = [...attrs.images]
             const [moved] = newImages.splice(fromIndex, 1)
             newImages.splice(toIndex, 0, moved)
-            const pos = typeof getPos === 'function' ? getPos() : undefined
-            if (typeof pos === 'number') {
-              editor
-                .chain()
-                .setNodeSelection(pos)
-                .updateAttributes(node.type.name, { images: newImages })
-                .run()
-            }
+            updateGalleryAttrs({ images: newImages }, true)
           }
 
           const findDropTargetIndex = (clientX: number, clientY: number): number | null => {
@@ -1618,14 +1584,7 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                     editor.commands.deleteRange({ from: getPos(), to: getPos() + node.nodeSize })
                   }
                 } else {
-                  const pos = typeof getPos === 'function' ? getPos() : undefined
-                  if (typeof pos === 'number') {
-                    editor
-                      .chain()
-                      .setNodeSelection(pos)
-                      .updateAttributes(node.type.name, { images: newImages })
-                      .run()
-                  }
+                  updateGalleryAttrs({ images: newImages }, true)
                 }
               }
               actionsEl.appendChild(delBtn)
@@ -1672,10 +1631,8 @@ export const GalleryExtension = Node.create<GalleryExtensionOptions>({
                   const newText = figcaption.textContent?.trim() || ''
                   if (newText !== (attrs.images[index].title || '')) {
                     const newImages = [...attrs.images]
-                    newImages[index].title = newText
-                    if (typeof getPos === 'function') {
-                      editor.chain().updateAttributes(node.type.name, { images: newImages }).run()
-                    }
+                    newImages[index] = { ...newImages[index], title: newText }
+                    updateGalleryAttrs({ images: newImages })
                   }
                 })
               }
