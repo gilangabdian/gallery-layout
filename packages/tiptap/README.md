@@ -126,27 +126,37 @@ You don't need to build any custom UI to manage the gallery's appearance; it's c
 
 If you use the Tiptap extension, you can pass default configurations when registering the extension. These act as the fallback values for all gallery nodes in your editor
 
-| Option               | Type                                                               | Default     | Description                                                                              |
-| -------------------- | ------------------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------- |
-| `defaultLayout`      | `"scroll" \| "grid"`                                               | `"scroll"`  | The layout applied to newly inserted galleries                                           |
-| `defaultSize`        | `"extra-small" \| "small" \| "medium" \| "large" \| "extra-large"` | `"medium"`  | The size applied to newly inserted galleries                                             |
-| `defaultAlign`       | `"left" \| "center" \| "right"`                                    | `"left"`    | Default alignment for the gallery container                                              |
-| `defaultCaptions`    | `boolean`                                                          | `true`      | Default toggle state for captions                                                        |
-| `defaultLightbox`           | `boolean`                                                          | `false`     | Default toggle state for the lightbox                                                    |
-| `defaultLightboxNavigation` | `boolean`                                                          | `false`     | Default toggle state for prev/next lightbox navigation (applies when lightbox is enabled)|
-| `defaultGap`         | `string`                                                           | `"16px"`    | Default CSS gap between images                                                           |
-| `defaultRadius`      | `string`                                                           | `"4px"`     | Default CSS border-radius for images                                                     |
-| `defaultCaptionSize` | `string`                                                           | `"14px"`    | Default CSS font size for captions                                                       |
-| `defaultAspectRatio` | `string`                                                           | `"auto"`    | Default CSS aspect ratio                                                                 |
-| `HTMLAttributes`     | `object`                                                           | `{}`        | Custom HTML attributes to add to the rendered node                                       |
-| `onUpload`           | `(files: File[]) => Promise<string[]>`                             | `undefined` | Callback for handling image uploads. If provided, overrides the default Base64 fallback. |
+| Option                      | Type                                                                         | Default     | Description                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------- |
+| `defaultLayout`             | `"scroll" \| "grid"`                                                         | `"scroll"`  | The layout applied to newly inserted galleries                                            |
+| `defaultSize`               | `"extra-small" \| "small" \| "medium" \| "large" \| "extra-large" \| string` | `"medium"`  | The size applied to newly inserted galleries (supports presets or custom CSS width)       |
+| `defaultAlign`              | `"left" \| "center" \| "right"`                                              | `"left"`    | Default alignment for the gallery container                                               |
+| `defaultCaptions`           | `boolean`                                                                    | `true`      | Default toggle state for captions                                                         |
+| `defaultLightbox`           | `boolean`                                                                    | `false`     | Default toggle state for the lightbox                                                     |
+| `defaultLightboxNavigation` | `boolean`                                                                    | `false`     | Default toggle state for prev/next lightbox navigation (applies when lightbox is enabled) |
+| `defaultGap`                | `string`                                                                     | `"16px"`    | Default CSS gap between images                                                            |
+| `defaultRadius`             | `string`                                                                     | `"4px"`     | Default CSS border-radius for images                                                      |
+| `defaultCaptionSize`        | `string`                                                                     | `"14px"`    | Default CSS font size for captions                                                        |
+| `defaultAspectRatio`        | `string`                                                                     | `"auto"`    | Default CSS aspect ratio                                                                  |
+| `HTMLAttributes`            | `object`                                                                     | `{}`        | Custom HTML attributes to add to the rendered node                                        |
+| `onUpload`                  | `(files: File[]) => Promise<string[]>`                                       | `undefined` | Callback for handling image uploads. If provided, overrides the default Base64 fallback.  |
+
+### Editor Commands
+
+| Command                                | Description                                                 |
+| -------------------------------------- | ----------------------------------------------------------- |
+| `insertGallery(images)`                | Inserts a new gallery node with the given `GalleryImage[]`  |
+| `setGalleryLayout('scroll' \| 'grid')` | Updates the layout of the currently selected gallery        |
+| `setGallerySize(size)`                 | Updates the `GallerySize` of the currently selected gallery |
 
 ## CSS Customization
 
-Because this extension uses `gallery-layout/style.css`, you can customize overlay captions (any `captionPosition` starting with `overlay-`) directly in your app's CSS using custom properties on `:root`, `.gallery-layout`, or your editor wrapper:
+Because this extension uses `gallery-layout/style.css`, you can customize caption colors, lightbox backdrop, and overlay captions (any `captionPosition` starting with `overlay-`) directly in your app's CSS using custom properties on `:root`, `.gallery-layout`, or your editor wrapper:
 
 ```css
 .gallery-layout {
+  --gallery-caption-color: #a3a3a3;
+  --gallery-lightbox-bg: rgba(15, 23, 42, 0.95);
   --gallery-overlay-bg: transparent;
   --gallery-overlay-text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }

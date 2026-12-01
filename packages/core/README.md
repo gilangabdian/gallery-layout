@@ -55,7 +55,7 @@ const images = [
 
 createGallery(container, {
   layout: 'grid', // 'grid' or 'scroll'
-  size: 'medium', // 'small', 'medium', 'large'
+  size: 'medium', // 'extra-small', 'small', 'medium', 'large', 'extra-large', or custom CSS width
   images: images,
   captions: true, // Show titles under images
   lightbox: true, // Enable click to zoom
@@ -192,8 +192,16 @@ The `createGallery(container, options)` function accepts the following options:
 | `gap`             | `string`                                                                                                                                                                                                                                             | `undefined`       | Custom CSS gap overrides (e.g. `16px`)                        |
 | `radius`          | `boolean \| string`                                                                                                                                                                                                                                  | `undefined`       | Custom CSS border-radius overrides                            |
 | `aspectRatio`     | `string`                                                                                                                                                                                                                                             | `undefined`       | Custom aspect ratio overrides (e.g. `16/9`)                   |
-| `columns`         | `number \| object`                                                                                                                                                                                                                                   | `undefined`       | Fixed column count overrides (only applies to `grid` layout)  |
+| `columns`         | `number \| { mobile?: number; tablet?: number; desktop?: number }`                                                                                                                                                                                   | `undefined`       | Fixed or responsive column count overrides (only applies to `grid` layout) |
 | `pointer`         | `boolean`                                                                                                                                                                                                                                            | `false`           | Forces a pointer cursor over images                           |
+
+### 3. Return Value (`GalleryInstance`)
+
+`createGallery(container, options)` returns a `GalleryInstance` object:
+
+| Method      | Signature    | Description                                                                       |
+| ----------- | ------------ | --------------------------------------------------------------------------------- |
+| `destroy()` | `() => void` | Closes any open lightbox, removes rendered DOM, and resets container styles/state |
 
 ## CSS Customization
 
