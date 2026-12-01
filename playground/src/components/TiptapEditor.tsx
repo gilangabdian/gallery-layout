@@ -168,12 +168,6 @@ export default function TiptapEditor() {
                 className="hidden"
               />
             </div>
-            <div className="px-4 py-2 text-xs text-neutral-400 border-b border-neutral-800/60 bg-neutral-950/40">
-              Click the gallery to customize layout, drag photos freely (or use the{' '}
-              <span className="text-neutral-200 font-medium">⋮⋮</span> handle on touch /{' '}
-              <span className="text-neutral-200 font-medium">← →</span> keys) to reorder, and click
-              any caption to edit.
-            </div>
           </>
         )}
 
